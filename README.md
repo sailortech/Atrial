@@ -98,7 +98,12 @@ Abre uma janela que mostra os endereços:
 
 Abra o primeiro endereço e entre com o usuário criado no passo 3. Os outros usuários podem ser cadastrados na tela **Usuários**. **Deixe a janela aberta** enquanto o sistema estiver em uso: fechar a janela desliga o Atrial.
 
-O `servidor.py` usa o **Waitress**, um servidor feito para uso de verdade, e aceita conexões da rede, para a TV e outros computadores. Na primeira vez, o **Firewall do Windows** pergunta se o Python pode usar a rede: permita em **redes privadas**. Antes de ligar, ele confere o React: sem `npm run build`, não liga e explica o que fazer; com o build desatualizado em relação ao código, liga e avisa.
+O `servidor.py` usa o **Waitress**, um servidor feito para uso de verdade, e aceita conexões da rede, para a TV e outros computadores. Na primeira vez, o **Firewall do Windows** pergunta se o Python pode usar a rede: permita em **redes privadas**. Ao ligar, ele faz uma checagem, nesta ordem:
+
+1. **React:** sem `npm run build`, não liga e explica o que fazer; com o build desatualizado em relação ao código, liga e avisa.
+2. **Backup** do banco (veja [Backup do banco](#backup-do-banco)).
+3. **Estrutura do banco:** se o código trouxe migrations novas (por exemplo, depois de um `git pull`), aplica sozinho. Como acontece depois do backup, a cópia de antes fica guardada; se o backup falhar, não arrisca e explica o que fazer.
+4. **Usuários:** se não houver nenhum administrador ativo, avisa e mostra o comando para criar um.
 
 ### Para programar no backend
 
@@ -179,7 +184,7 @@ Tudo o que foi feito depois daquele backup se perde, por isso escolha o mais rec
 
 ## Mudanças no banco (migrations)
 
-A estrutura do banco é controlada pelo **Flask-Migrate** (Alembic). Ao mudar um modelo em `app.py` (por exemplo, criar uma coluna):
+A estrutura do banco é controlada pelo **Flask-Migrate** (Alembic). Para **aplicar** as migrations que vieram com o código, não precisa fazer nada: o `iniciar.cmd` aplica sozinho ao ligar (depois do backup). Para **criar** uma migration, ao mudar um modelo em `app.py` (por exemplo, uma coluna nova):
 
 ```powershell
 venv\Scripts\python -m flask --app app db migrate -m "o que mudou"

@@ -73,7 +73,9 @@ db = SQLAlchemy(app)
 
 # Migrations: cuidam das mudanças na estrutura do banco
 # (ex.: adicionar uma coluna) sem perder os dados.
-migrate = Migrate(app, db)
+# directory com o caminho completo: funciona de qualquer pasta de onde
+# o sistema for ligado (o padrão, "migrations", depende da pasta atual).
+migrate = Migrate(app, db, directory=str(Path(app.root_path) / "migrations"))
 
 # Proteção contra CSRF: todo pedido que muda algo (POST, PUT, DELETE)
 # precisa mandar um código secreto que só o próprio Atrial conhece (o
@@ -709,6 +711,43 @@ def fazer_backup(pasta=None, manter=BACKUPS_GUARDADOS):
         arquivo.unlink()
 
     return destino
+
+
+# ---------- Checagens ao ligar (usadas pelo servidor.py) ----------
+
+def migracoes_pendentes():
+    """True se o banco está numa versão mais velha que o código, ou
+    seja, se há migrations que ainda não foram aplicadas (comum depois
+    de um "git pull" que trouxe uma coluna nova)."""
+    from alembic.runtime.migration import MigrationContext
+    from alembic.script import ScriptDirectory
+
+    # As versões que o código conhece (pasta migrations/versions)...
+    scripts = ScriptDirectory.from_config(migrate.get_config())
+    # ...e a versão gravada no banco (tabela alembic_version)
+    with db.engine.connect() as conexao:
+        versao_do_banco = MigrationContext.configure(conexao).get_current_heads()
+
+    return set(versao_do_banco) != set(scripts.get_heads())
+
+
+def aplicar_migracoes():
+    """O mesmo que "flask --app app db upgrade"."""
+    from flask_migrate import upgrade
+    upgrade(directory=migrate.directory)
+
+
+def avisos_de_usuarios():
+    """Problemas de acesso que impedem o sistema de ser usado."""
+    if not Usuario.query.filter_by(admin=True, ativo=True).first():
+        quem = "Nenhum usuário cadastrado" if not Usuario.query.first() else \
+            "Nenhum administrador ativo"
+        return [
+            f"{quem}: ninguém consegue cadastrar usuários. Dentro da pasta "
+            "backend, rode: venv\\Scripts\\python -m flask --app app "
+            "criar-usuario SEU.LOGIN --admin"
+        ]
+    return []
 
 
 @app.cli.command("backup")

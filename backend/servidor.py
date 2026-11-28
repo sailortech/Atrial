@@ -84,7 +84,9 @@ def main():
     # funções acima sem carregar o app inteiro
     from waitress import serve
 
-    from app import app, fazer_backup
+    from app import (
+        aplicar_migracoes, app, avisos_de_usuarios, fazer_backup, migracoes_pendentes,
+    )
 
     pasta_frontend = Path(__file__).resolve().parent.parent / "frontend"
     erros, avisos = problemas_do_build(app.config["FRONTEND_DIST"], pasta_frontend / "src")
@@ -102,6 +104,21 @@ def main():
     except Exception as erro:  # noqa: BLE001 (qualquer problema: só avisar)
         backup = None
         avisos.append(f"Não consegui fazer o backup do banco ({erro}).")
+
+    with app.app_context():
+        # O código trouxe mudanças na estrutura do banco (migrations)?
+        # Aplica sozinho, DEPOIS do backup: se algo der errado, a cópia
+        # de antes está guardada. Sem backup, não arrisca.
+        if migracoes_pendentes():
+            if backup is None:
+                print("\n  ERRO: o banco precisa ser atualizado, mas o backup falhou.")
+                print("  Faça uma cópia de backend\\instance\\atrial.db e rode, dentro de")
+                print("  backend: venv\\Scripts\\python -m flask --app app db upgrade\n")
+                sys.exit(1)
+            aplicar_migracoes()
+            print("\n  Banco atualizado para a versão nova do sistema (migrations).")
+
+        avisos += avisos_de_usuarios()
 
     porta = int(os.environ.get("ATRIAL_PORTA", PORTA_PADRAO))
     # 0.0.0.0 = aceita conexões da rede (TV, outros computadores).
