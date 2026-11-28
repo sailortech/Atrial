@@ -1,0 +1,78 @@
+# Testes automáticos no GitHub (GitHub Actions).
+#
+# A cada "git push" (e a cada pull request), o GitHub liga um computador
+# novinho na nuvem, instala o projeto do zero e roda tudo o que está
+# abaixo. O resultado aparece na aba "Actions" do repositório e como
+# um ✓ (passou) ou ✗ (falhou) ao lado de cada commit.
+#
+# "Do zero" é a parte importante: pega o que só funciona na sua máquina
+# (uma biblioteca instalada à mão e esquecida no requirements.txt, um
+# arquivo que não foi para o commit...).
+
+name: Testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Os dois "jobs" rodam ao mesmo tempo, cada um no seu computador
+  backend:
+    name: Backend (Flask)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend   # todos os comandos rodam de dentro de backend/
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar o Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"     # a mesma usada no desenvolvimento
+          cache: pip                 # guarda os downloads entre uma execução e outra
+          cache-dependency-path: backend/requirements*.txt
+
+      - name: Instalar as dependências
+        run: python -m pip install -r requirements-dev.txt
+
+      - name: Procurar nomes sem uso ou não definidos (pyflakes)
+        run: python -m pyflakes app.py servidor.py tests
+
+      - name: Rodar os testes (pytest)
+        run: python -m pytest
+
+  frontend:
+    name: Frontend (React)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Baixar o código
+        uses: actions/checkout@v4
+
+      - name: Instalar o Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      # "npm ci" (e não "npm install"): instala EXATAMENTE as versões do
+      # package-lock.json, e falha se ele não bater com o package.json
+      - name: Instalar as dependências
+        run: npm ci
+
+      - name: Procurar erros comuns (ESLint)
+        run: npm run lint
+
+      - name: Rodar os testes (Vitest)
+        run: npm test
+
+      # Confere que o React pronto (o que o Flask entrega em /app/) é gerado sem erro
+      - name: Gerar o build
+        run: npm run build

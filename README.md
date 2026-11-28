@@ -1,5 +1,7 @@
 # Atrial
 
+[![Testes](https://github.com/laygoncalvs/Atrial/actions/workflows/testes.yml/badge.svg)](https://github.com/laygoncalvs/Atrial/actions/workflows/testes.yml)
+
 Sistema de fila de atendimento para a recepção de uma clínica, feito com **Flask** e **React** como projeto de estudo.
 
 A recepção cadastra quem chega, o sistema organiza a fila por prioridade, quem atende chama o próximo para um consultório, e uma TV na sala de espera mostra quem foi chamado e para onde.
@@ -144,6 +146,15 @@ Alguns testes do backend funcionam como **redes de segurança**: eles falham se 
 
 **Frontend:** os testes ficam ao lado do arquivo testado (`Mensagem.jsx` → `Mensagem.test.jsx`) e rodam num navegador simulado (jsdom), sem servidor nenhum: [`src/testes/simularApi.js`](frontend/src/testes/simularApi.js) troca o `fetch` por um falso, que responde como o Flask responderia. Os testes de tela usam a Testing Library, que procura os elementos como a pessoa (ou o leitor de tela) os encontraria: pelo texto, pelo rótulo do campo, pelo nome do botão. Para os testes rodarem de novo a cada arquivo salvo, use `npm run test:watch`.
 
+### Testes no GitHub
+
+A cada `git push`, o GitHub roda sozinho, num computador limpo, tudo o que está em [`.github/workflows/testes.yml`](.github/workflows/testes.yml):
+
+- **backend:** instala o `requirements-dev.txt`, roda o **pyflakes** (nomes sem uso ou não definidos) e o **pytest**;
+- **frontend:** `npm ci`, **ESLint**, **Vitest** e `npm run build`.
+
+O resultado aparece na aba **Actions** do repositório, como ✓ ou ✗ ao lado de cada commit, e no selo no topo deste README. Por ser uma instalação do zero, ele pega o que só funciona na sua máquina: uma biblioteca esquecida no `requirements.txt`, um arquivo que ficou fora do commit, ou um `import` com maiúscula diferente do nome do arquivo (o Windows aceita, o Linux do GitHub não).
+
 ## Mudanças no banco (migrations)
 
 A estrutura do banco é controlada pelo **Flask-Migrate** (Alembic). Ao mudar um modelo em `app.py` (por exemplo, criar uma coluna):
@@ -259,6 +270,6 @@ Comandos do frontend, sempre rodados de dentro de `frontend/`:
 
 ## Dependências
 
-**Backend:** `backend/requirements.txt` tem o que o sistema precisa para rodar: Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-Login, Flask-WTF e o Waitress (o servidor do `servidor.py`). `backend/requirements-dev.txt` acrescenta o **pytest**, que só é usado no desenvolvimento.
+**Backend:** `backend/requirements.txt` tem o que o sistema precisa para rodar: Flask, Flask-SQLAlchemy, Flask-Migrate, Flask-Login, Flask-WTF e o Waitress (o servidor do `servidor.py`). `backend/requirements-dev.txt` acrescenta o **pytest** e o **pyflakes**, que só são usados no desenvolvimento.
 
 **Frontend:** `frontend/package.json` lista o React e o React Router, e as ferramentas de desenvolvimento (Vite, ESLint, e para os testes Vitest, jsdom e Testing Library). O `package-lock.json` guarda as versões exatas instaladas, para todo mundo instalar igual.
