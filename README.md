@@ -43,6 +43,7 @@ O projeto tem duas partes:
 - Dois papéis: **Recepção** (fila e relatório) e **Administração** (também cadastra locais e usuários).
 - A administração cadastra pessoas, desativa quem saiu da clínica e redefine senhas esquecidas. Uma senha dada pela administração é provisória e precisa ser trocada no primeiro acesso.
 - Locais podem ser adicionados, renomeados e desativados.
+- Backup automático do banco a cada vez que o sistema liga (ficam os 30 mais recentes).
 - Proteção contra CSRF em todo pedido que muda algo, senhas guardadas só como *hash*, sessões derrubadas quando a senha muda e bloqueio de 15 minutos depois de 5 senhas erradas.
 
 ## Como instalar
@@ -155,6 +156,27 @@ A cada `git push`, o GitHub roda sozinho, num computador limpo, tudo o que está
 
 O resultado aparece na aba **Actions** do repositório, como ✓ ou ✗ ao lado de cada commit, e no selo no topo deste README. Por ser uma instalação do zero, ele pega o que só funciona na sua máquina: uma biblioteca esquecida no `requirements.txt`, um arquivo que ficou fora do commit, ou um `import` com maiúscula diferente do nome do arquivo (o Windows aceita, o Linux do GitHub não).
 
+## Backup do banco
+
+**A cada vez que o Atrial é ligado pelo `iniciar.cmd`**, ele guarda uma cópia do banco em `backend/instance/backups/`, com data e hora no nome (`atrial-2026-11-28_080000.db`). Ficam as **30 mais recentes**; as mais antigas são apagadas sozinhas. Para fazer uma cópia na hora (por exemplo, antes de mexer no banco):
+
+```powershell
+cd backend
+venv\Scripts\python -m flask --app app backup
+```
+
+A cópia é feita pela função de backup do próprio SQLite, que copia certo mesmo com o sistema em uso.
+
+**Para restaurar um backup:**
+1. Desligue o Atrial (feche a janela do `iniciar.cmd`).
+2. Por segurança, renomeie o banco atual: `backend/instance/atrial.db` → `atrial-com-problema.db`.
+3. Copie o backup escolhido para `backend/instance/` com o nome `atrial.db`.
+4. Ligue o Atrial de novo.
+
+Tudo o que foi feito depois daquele backup se perde, por isso escolha o mais recente que estiver bom.
+
+> As cópias ficam no mesmo computador: protegem contra erros e arquivo corrompido, mas não contra perder o computador. Como o projeto está numa pasta do **OneDrive**, elas também vão para a nuvem. **Os backups têm dados de pacientes:** ficam fora do Git (dentro de `instance/`) e nunca devem ir para o GitHub.
+
 ## Mudanças no banco (migrations)
 
 A estrutura do banco é controlada pelo **Flask-Migrate** (Alembic). Ao mudar um modelo em `app.py` (por exemplo, criar uma coluna):
@@ -178,6 +200,7 @@ Antes de mexer no banco de verdade, faça uma cópia do `backend/instance/atrial
 | `SECRET_KEY` | Assina o cookie de login e os códigos CSRF. Quem souber essa chave consegue se passar por qualquer usuário. | É gerada uma chave aleatória e guardada em `backend/instance/secret_key` |
 | `DATABASE_URL` | Endereço do banco de dados | `sqlite:///atrial.db` (o arquivo fica em `backend/instance/`) |
 | `ATRIAL_FRONTEND_DIST` | Pasta com o React pronto, que o Flask entrega em `/app/` | `frontend/dist/` |
+| `ATRIAL_BACKUPS` | Pasta dos backups do banco | `backend/instance/backups/` |
 | `ATRIAL_PORTA` | Porta do `servidor.py` | `5000` |
 | `ATRIAL_HOST` | Quem pode abrir o `servidor.py`: `0.0.0.0` (a rede toda) ou `127.0.0.1` (só este computador) | `0.0.0.0` |
 | `ATRIAL_BACKEND` | Só no `npm run dev`: endereço do Flask para onde o Vite repassa a API | `http://127.0.0.1:5000` |

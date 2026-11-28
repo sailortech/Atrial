@@ -84,7 +84,7 @@ def main():
     # funções acima sem carregar o app inteiro
     from waitress import serve
 
-    from app import app
+    from app import app, fazer_backup
 
     pasta_frontend = Path(__file__).resolve().parent.parent / "frontend"
     erros, avisos = problemas_do_build(app.config["FRONTEND_DIST"], pasta_frontend / "src")
@@ -92,6 +92,16 @@ def main():
         print(f"\n  ERRO: {erro}\n")
     if erros:
         sys.exit(1)
+
+    # Uma cópia do banco a cada vez que o sistema liga (ficam as 30
+    # mais recentes). Se der errado, avisa, mas liga mesmo assim: a
+    # recepção não pode ficar parada por causa do backup.
+    try:
+        with app.app_context():
+            backup = fazer_backup()
+    except Exception as erro:  # noqa: BLE001 (qualquer problema: só avisar)
+        backup = None
+        avisos.append(f"Não consegui fazer o backup do banco ({erro}).")
 
     porta = int(os.environ.get("ATRIAL_PORTA", PORTA_PADRAO))
     # 0.0.0.0 = aceita conexões da rede (TV, outros computadores).
@@ -108,6 +118,8 @@ def main():
         print(f"  Outros computadores: http://{ip}:{porta}")
     else:
         print("  (Só este computador consegue abrir o Atrial.)")
+    if backup:
+        print(f"\n  Backup do banco:    {backup}")
     for aviso in avisos:
         print(f"\n  AVISO: {aviso}")
     print()

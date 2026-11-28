@@ -1,6 +1,7 @@
 import os
 import re
 import secrets
+import sqlite3
 import unicodedata
 from datetime import date, datetime, timedelta
 from functools import wraps
@@ -664,6 +665,59 @@ def criar_usuario(login, nome, senha, admin):
 
     papel = "administração" if admin else "recepção"
     click.echo(f"Usuário '{login}' criado ({papel}).")
+
+
+# ---------- Backup do banco ----------
+
+BACKUPS_GUARDADOS = 30  # os mais antigos que isso são apagados
+
+
+def pasta_de_backups():
+    """instance/backups, ou a pasta em ATRIAL_BACKUPS. (Quem usa outro
+    banco, como um de testes, deve usar outra pasta também: senão as
+    cópias dele se misturam com as do banco de verdade.)"""
+    return Path(os.environ.get("ATRIAL_BACKUPS") or Path(app.instance_path) / "backups")
+
+
+def fazer_backup(pasta=None, manter=BACKUPS_GUARDADOS):
+    """Copia o banco para backups/atrial-AAAA-MM-DD_HHMMSS.db e apaga
+    as cópias mais antigas, deixando só as `manter` mais recentes.
+    Devolve o caminho da cópia nova.
+
+    Usa a função de backup do próprio SQLite, e não uma cópia comum do
+    arquivo: ela copia certo mesmo com o sistema em uso (uma cópia
+    comum no meio de uma gravação poderia sair "pela metade").
+    """
+    pasta = Path(pasta or pasta_de_backups())
+    pasta.mkdir(parents=True, exist_ok=True)
+
+    momento = agora().strftime("%Y-%m-%d_%H%M%S")
+    destino = pasta / f"atrial-{momento}.db"
+
+    # A conexão "crua" do SQLite, por baixo do SQLAlchemy
+    conexao = db.engine.raw_connection()
+    try:
+        with sqlite3.connect(destino) as copia:
+            conexao.driver_connection.backup(copia)
+        copia.close()  # o "with" do sqlite3 confirma, mas não fecha
+    finally:
+        conexao.close()
+
+    # O nome começa com a data, então a ordem alfabética é a ordem no tempo
+    antigos = sorted(pasta.glob("atrial-*.db"))[:-manter]
+    for arquivo in antigos:
+        arquivo.unlink()
+
+    return destino
+
+
+@app.cli.command("backup")
+def comando_backup():
+    """Faz um backup do banco agora. Uso: flask --app app backup"""
+    if db.engine.dialect.name != "sqlite":
+        raise click.ClickException("O backup automático só funciona com SQLite.")
+    destino = fazer_backup()
+    click.echo(f"Backup salvo em {destino}")
 
 
 @app.errorhandler(CSRFError)
