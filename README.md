@@ -37,6 +37,7 @@ O projeto tem duas partes:
 - Chegadas, atendimentos, ausências, espera média e maior espera, e duração média.
 - Gráfico de chegadas por hora, com uma tabela que mostra os mesmos números.
 - Números por prioridade e por local.
+- **Baixar planilha (CSV):** o movimento do dia, um paciente por linha (chegada, chamada, saída, local, espera e duração em minutos), pronto para abrir no Excel.
 
 **Usuários e segurança**
 - Login obrigatório em todas as telas, menos no painel da TV.
@@ -259,6 +260,7 @@ Dentro do `app.py`, as partes estão separadas por comentários (`# ---------- L
 - **`chamado_em` × `ultima_chamada`:** a espera é medida até a **primeira** chamada. Chamar de novo quem não apareceu não aumenta a espera no relatório.
 - **Cores só em variáveis CSS:** todas as cores das telas ficam no topo do `app.css`, com um conjunto para o tema claro e outro para o escuro, e o contraste de cada texto foi conferido nos dois. Trocar de tema é só trocar o valor das variáveis.
 - **Relatório:** as contas são feitas em Python, e não em SQL, porque fica mais fácil de ler. Com o movimento de um dia, são poucas linhas. O desenho do gráfico é feito pelo React.
+- **Planilha sem CPF nem contatos:** um arquivo baixado é copiado, mandado por e-mail e esquecido na pasta Downloads. Por isso a planilha leva só o necessário para o controle do atendimento. Ela usa `;` e começa com o BOM do UTF-8 para o Excel em português separar as colunas e mostrar os acentos, e um texto que começa com `=`, `+`, `-` ou `@` ganha um `'` na frente para não virar fórmula (*CSV injection*).
 
 ## Telas e API
 
@@ -281,6 +283,7 @@ Para o Flask, todo o React é **uma** página: qualquer endereço em `/app/` que
 
 A API fica no fim do `backend/app.py` (seção "API JSON") e segue estas convenções:
 
+- **Arquivos:** `GET /api/relatorio/planilha?dia=AAAA-MM-DD` não devolve JSON, e sim um CSV para baixar (`Content-Disposition: attachment`). O React usa um link comum, e não `fetch`.
 - **Login:** `GET /api/sessao` diz quem está logado e entrega o código CSRF; `POST /api/login` e `POST /api/logout` entram e saem.
 - **Métodos:** `GET` lê, `POST` cria ou executa uma ação, `PUT` salva a edição e `DELETE` apaga (ex.: `GET`, `PUT` e `DELETE` em `/api/pacientes/7`).
 - **CSRF:** todo pedido que muda algo (`POST`, `PUT`, `DELETE`) manda o código no cabeçalho `X-CSRFToken`. O [`src/api.js`](frontend/src/api.js) faz isso sozinho.

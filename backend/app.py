@@ -1,3 +1,5 @@
+import csv
+import io
 import os
 import re
 import secrets
@@ -9,7 +11,7 @@ from pathlib import Path
 
 import click
 from flask import (
-    Flask, jsonify, redirect, request, send_from_directory, session,
+    Flask, Response, jsonify, redirect, request, send_from_directory, session,
 )
 
 from flask_login import (
@@ -852,6 +854,23 @@ def no_dia(momento, dia):
     return momento is not None and momento.date() == dia
 
 
+def pacientes_do_dia(dia):
+    """Todo mundo que teve ALGUM momento no dia (chegou, foi chamado ou
+    saiu), em ordem de chegada. Usada pelo relatório e pela planilha:
+    assim os dois nunca discordam sobre quem conta."""
+    inicio = datetime.combine(dia, datetime.min.time())
+    fim = inicio + timedelta(days=1)
+
+    def entre(coluna):
+        return db.and_(coluna >= inicio, coluna < fim)
+
+    return Paciente.query.filter(db.or_(
+        entre(Paciente.chegada),
+        entre(Paciente.chamado_em),
+        entre(Paciente.concluido_em),
+    )).order_by(Paciente.chegada, Paciente.id).all()
+
+
 def relatorio_do_dia(dia):
     """Números de um dia de atendimento. Devolve um dicionário.
 
@@ -860,20 +879,9 @@ def relatorio_do_dia(dia):
     - espera: quem foi CHAMADO no dia (chegada -> chamada)
     - atendidos/duração: quem foi CONCLUÍDO no dia (chamada -> conclusão)
     """
-    inicio = datetime.combine(dia, datetime.min.time())
-    fim = inicio + timedelta(days=1)
-
-    def entre(coluna):
-        return coluna >= inicio, coluna < fim
-
-    # Todo mundo que teve ALGUM momento no dia. As contas são feitas
-    # em Python (e não em SQL) por serem mais fáceis de ler; para o
-    # movimento de um dia, são poucas linhas.
-    pacientes = Paciente.query.filter(db.or_(
-        db.and_(*entre(Paciente.chegada)),
-        db.and_(*entre(Paciente.chamado_em)),
-        db.and_(*entre(Paciente.concluido_em)),
-    )).all()
+    # As contas são feitas em Python (e não em SQL) por serem mais
+    # fáceis de ler; para o movimento de um dia, são poucas linhas.
+    pacientes = pacientes_do_dia(dia)
 
     chegaram = [p for p in pacientes if no_dia(p.chegada, dia)]
     chamados = [p for p in pacientes if no_dia(p.chamado_em, dia)]
@@ -945,6 +953,78 @@ def horas_do_grafico(por_hora):
     e mais se houve movimento fora dele. O React desenha o gráfico
     com estas horas (todas, inclusive as sem ninguém)."""
     return list(range(min(7, *por_hora), max(18, *por_hora) + 1))
+
+
+# ---------- Planilha do dia (CSV) ----------
+
+COLUNAS_DA_PLANILHA = [
+    "Chegada", "Nome", "Prioridade", "Situação", "Chamado às", "Local",
+    "Saiu às", "Espera (min)", "Atendimento (min)", "Chamado de novo",
+]
+
+
+def celula_segura(texto):
+    """Impede que um texto vire FÓRMULA ao abrir a planilha.
+
+    O Excel trata como fórmula o que começa com = + - @. Um nome
+    cadastrado como '=HYPERLINK(...)' viraria um link clicável na tela
+    de quem abrir o arquivo ("CSV injection"). Um apóstrofo na frente
+    faz o Excel mostrar o texto como texto.
+    """
+    if texto and texto[0] in "=+-@\t\r":
+        return "'" + texto
+    return texto
+
+
+def hora_na_planilha(momento, dia):
+    """'14:32' no próprio dia; '17/11 18:05' se foi em outro dia
+    (ex.: chegou ontem à noite e saiu hoje)."""
+    if momento is None:
+        return ""
+    if momento.date() == dia:
+        return momento.strftime("%H:%M")
+    return momento.strftime("%d/%m %H:%M")
+
+
+def minutos_inteiros(inicio, fim):
+    minutos = minutos_entre(inicio, fim)
+    return "" if minutos is None else str(round(minutos))
+
+
+def planilha_do_dia(dia):
+    """O movimento do dia em CSV, uma linha por paciente.
+
+    Feita para abrir no Excel em português:
+    - separador ";" (o Excel brasileiro usa a vírgula como decimal e,
+      com ",", joga tudo numa coluna só);
+    - começa com o "BOM", um caractere invisível que avisa que o
+      arquivo é UTF-8. Sem ele, "Concluído" aparece como "ConcluÃ­do".
+
+    O CPF e os contatos ficam de fora de propósito: uma planilha é
+    copiada, mandada por e-mail, esquecida no Downloads. Quanto menos
+    dado pessoal ela levar, menor o estrago se cair em mãos erradas.
+    """
+    saida = io.StringIO()
+    escritor = csv.writer(saida, delimiter=";")
+    escritor.writerow(COLUNAS_DA_PLANILHA)
+
+    for p in pacientes_do_dia(dia):
+        escritor.writerow([
+            hora_na_planilha(p.chegada, dia),
+            celula_segura(p.nome),
+            p.prioridade,
+            p.status,
+            hora_na_planilha(p.chamado_em, dia),
+            celula_segura(p.local or ""),
+            hora_na_planilha(p.concluido_em, dia),
+            minutos_inteiros(p.chegada, p.chamado_em),
+            # Só quem foi atendido de verdade tem duração de atendimento
+            minutos_inteiros(p.chamado_em, p.concluido_em)
+            if p.status == "Concluído" else "",
+            "Sim" if p.foi_rechamado else "Não",
+        ])
+
+    return "\ufeff" + saida.getvalue()
 
 
 def dia_do_pedido():
@@ -1537,6 +1617,26 @@ def api_relatorio():
             {**linha, "duracao_media": formatar_minutos(linha["duracao_media"])}
             for linha in dados["por_local"]
         ],
+    )
+
+
+@app.get("/api/relatorio/planilha")
+def api_relatorio_planilha():
+    """Baixa a planilha do dia (?dia=AAAA-MM-DD; sem nada, hoje).
+
+    Content-Disposition: attachment = "salve como arquivo", em vez de
+    o navegador mostrar o texto na tela. O nome do arquivo leva o dia.
+    """
+    dia = dia_do_pedido()
+    return Response(
+        planilha_do_dia(dia),
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="atrial-{dia.isoformat()}.csv"',
+            # Dado de paciente: não guardar cópia em cache (computador
+            # da recepção é compartilhado)
+            "Cache-Control": "no-store",
+        },
     )
 
 

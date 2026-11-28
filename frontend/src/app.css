@@ -447,6 +447,16 @@ a.botao.principal:hover {
   background: var(--principal-escuro);
 }
 
+/* Ação de apoio (ex.: "Baixar planilha"): contorno, sem fundo */
+a.botao.secundario {
+  border: 1px solid var(--link);
+  color: var(--link); /* --link já tem bom contraste nos dois temas */
+}
+
+a.botao.secundario:hover {
+  background: var(--fundo-hover);
+}
+
 .formulario-paciente {
   max-width: 640px;
 }

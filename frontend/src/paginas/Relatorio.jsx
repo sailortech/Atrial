@@ -28,7 +28,15 @@ export default function Relatorio() {
 
   return (
     <>
-      <h2>Relatório do dia</h2>
+      <div className="titulo-com-acao">
+        <h2>Relatório do dia</h2>
+        {/* Um <a> comum, e não fetch: quem baixa o arquivo é o próprio
+            navegador (o cookie de login vai junto sozinho). O Flask
+            responde com "attachment", então a página não muda. */}
+        <a className="botao secundario" href={`/api/relatorio/planilha?dia=${dados.dia}`} download>
+          Baixar planilha (CSV)
+        </a>
+      </div>
 
       {erro && <p className="mensagem erro">{erro}</p>}
 

@@ -1,0 +1,63 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router-dom'
+import { expect, it } from 'vitest'
+
+import { SessaoProvider } from '../sessao.jsx'
+import { simularApi } from '../testes/simularApi.js'
+import Relatorio from './Relatorio.jsx'
+
+/** Resposta do /api/relatorio para um dia qualquer (sem movimento). */
+function diaVazio(dia) {
+  const [a, m, d] = dia.split('-').map(Number)
+  const outro = (n) => new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10)
+  return {
+    dia, hoje: '2026-11-28', anterior: outro(-1), seguinte: outro(1),
+    chegaram: 0, atendidos: 0, nao_compareceram: 0,
+    espera_media: '-', maior_espera: '-', duracao_media: '-',
+    por_hora: [], por_prioridade: [], por_local: [],
+  }
+}
+
+function desenhar(endereco) {
+  simularApi({
+    'GET /api/sessao': { usuario: { nome: 'Ana', admin: false }, csrf: 'codigo' },
+    // O dia pedido vem no "?dia=..."; vazio = hoje
+    'GET /api/relatorio': (_corpo, caminho) =>
+      diaVazio(new URLSearchParams(caminho.split('?')[1]).get('dia') || '2026-11-28'),
+  })
+  render(
+    <SessaoProvider>
+      <MemoryRouter initialEntries={[endereco]}>
+        <Relatorio />
+      </MemoryRouter>
+    </SessaoProvider>,
+  )
+}
+
+const botaoDaPlanilha = () => screen.findByRole('link', { name: 'Baixar planilha (CSV)' })
+
+it('a planilha é a do dia que está na tela', async () => {
+  desenhar('/relatorio?dia=2026-11-25')
+
+  const link = await botaoDaPlanilha()
+  expect(link).toHaveAttribute('href', '/api/relatorio/planilha?dia=2026-11-25')
+  expect(link).toHaveAttribute('download')
+})
+
+it('trocar de dia troca a planilha junto', async () => {
+  desenhar('/relatorio?dia=2026-11-25')
+  await botaoDaPlanilha()
+
+  await userEvent.click(screen.getByRole('link', { name: '← Anterior' }))
+
+  expect(await screen.findByRole('link', { name: 'Baixar planilha (CSV)' }))
+    .toHaveAttribute('href', '/api/relatorio/planilha?dia=2026-11-24')
+})
+
+it('sem dia no endereço, usa o dia que o servidor disse que é hoje', async () => {
+  desenhar('/relatorio')
+
+  expect(await botaoDaPlanilha())
+    .toHaveAttribute('href', '/api/relatorio/planilha?dia=2026-11-28')
+})
