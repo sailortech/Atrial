@@ -635,7 +635,9 @@ button.perigo:hover:not(:disabled) {
 
 /* "↑ 12 vs. anterior": cor neutra de propósito (veja comparacao.js) */
 .indicador-variacao {
-  margin-top: 4px;
+  /* auto: empurra para o pé do cartão, alinhando os quatro cartões
+     mesmo quando um deles não tem a linha "extra" */
+  margin-top: auto;
   padding-top: 6px;
   border-top: 1px solid var(--linha);
   color: var(--texto-suave);

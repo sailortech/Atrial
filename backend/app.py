@@ -8,6 +8,7 @@ import unicodedata
 from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
+from types import SimpleNamespace
 
 import click
 from flask import (
@@ -895,10 +896,37 @@ def separar_movimento(pacientes, inicio, fim):
     }
 
 
-def relatorio_do_dia(dia):
+def como_estava_as(pacientes, limite):
+    """Uma "foto" dos pacientes no momento limite: o que aconteceu
+    DEPOIS dele ainda não tinha acontecido, então vira vazio.
+
+    Ex.: às 10h, quem foi chamado às 10h20 aparece como "ainda não
+    chamado". Devolve cópias simples (SimpleNamespace); os pacientes
+    do banco não são tocados.
+    """
+    def ate_o_limite(momento):
+        return momento if momento is not None and momento <= limite else None
+
+    return [
+        SimpleNamespace(
+            chegada=ate_o_limite(p.chegada),
+            chamado_em=ate_o_limite(p.chamado_em),
+            concluido_em=ate_o_limite(p.concluido_em),
+            status=p.status,
+            prioridade=p.prioridade,
+            local=p.local,
+        )
+        for p in pacientes
+    ]
+
+
+def relatorio_do_dia(dia, limite=None):
     """Números de um dia de atendimento: os do período de um dia só,
-    mais as chegadas por hora."""
+    mais as chegadas por hora. Com limite (um datetime), conta só o
+    que aconteceu até aquele momento."""
     pacientes = pacientes_do_dia(dia)
+    if limite is not None:
+        pacientes = como_estava_as(pacientes, limite)
     dados = numeros_do_periodo(pacientes, dia, dia)
 
     # Chegadas por hora: {8: 3, 9: 5, ...}
@@ -1709,7 +1737,20 @@ def api_relatorio():
     dados = relatorio_do_dia(dia)
     por_hora = dados["por_hora"]
 
+    # Compara com o MESMO dia da semana passada (segunda com segunda:
+    # "ontem" seria um domingo). Se o dia é hoje, ele ainda não acabou:
+    # o da semana passada é contado só até o mesmo horário de agora.
+    semana_passada = dia - timedelta(days=7)
+    momento = agora()
+    limite = datetime.combine(semana_passada, momento.time()) if dia == momento.date() else None
+    antes = relatorio_do_dia(semana_passada, limite)
+
     return jsonify(
+        comparacao={
+            "dia": semana_passada.isoformat(),
+            "ate": limite.strftime("%H:%M") if limite else None,
+            **comparar_periodos(dados, antes),
+        },
         dia=dia.isoformat(),
         hoje=date.today().isoformat(),
         anterior=(dia - timedelta(days=1)).isoformat(),

@@ -16,6 +16,11 @@ function diaVazio(dia) {
     chegaram: 0, atendidos: 0, nao_compareceram: 0,
     espera_media: '-', maior_espera: '-', duracao_media: '-',
     por_hora: [], por_prioridade: [], por_local: [],
+    comparacao: {
+      dia: outro(-7),
+      ate: dia === '2026-11-28' ? '10:30' : null, // "hoje" ainda não acabou
+      chegaram: 0, atendidos: 0, espera_media: null, duracao_media: null,
+    },
   }
 }
 
@@ -53,6 +58,22 @@ it('trocar de dia troca a planilha junto', async () => {
 
   expect(await screen.findByRole('link', { name: 'Baixar planilha (CSV)' }))
     .toHaveAttribute('href', '/api/relatorio/planilha?dia=2026-11-24')
+})
+
+it('compara com o mesmo dia da semana passada', async () => {
+  desenhar('/relatorio?dia=2026-11-25')
+
+  expect(await screen.findByText(/compara com qua 18\/11, o mesmo dia da semana passada\.$/))
+    .toBeInTheDocument()
+  expect(screen.getByText('Chegaram', { selector: '.indicador-rotulo' }).parentElement)
+    .toHaveTextContent('igual ao anterior')
+})
+
+it('hoje: avisa até que horário a semana passada foi contada', async () => {
+  desenhar('/relatorio')
+
+  expect(await screen.findByText(/sáb 21\/11, o mesmo dia da semana passada, até as 10:30\.$/))
+    .toBeInTheDocument()
 })
 
 it('sem dia no endereço, usa o dia que o servidor disse que é hoje', async () => {

@@ -19,13 +19,12 @@ function Indicador({ rotulo, valor, extra, variacao }) {
 }
 
 /**
- * dados.dias e dados.comparacao só existem no relatório do período;
- * no do dia, os cartões ficam como sempre foram.
+ * dados.dias só existe no relatório do período. dados.comparacao vem
+ * nos dois (dia: mesmo dia da semana passada; período: o anterior).
  */
 export default function Indicadores({ dados }) {
   const comparacao = dados.comparacao
-  // Sem comparação (relatório do dia), "comparacao && ..." dá undefined
-  // e a linha da variação não aparece
+  // Sem comparação, "comparacao && ..." dá undefined e a linha não aparece
   const variacao = (campo, unidade) => comparacao && textoDaVariacao(comparacao[campo], unidade)
 
   return (

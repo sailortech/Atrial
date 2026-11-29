@@ -35,6 +35,7 @@ O projeto tem duas partes:
 
 **Relatório do dia** (`/app/relatorio`)
 - Chegadas, atendimentos, ausências, espera média e maior espera, e duração média.
+- Cada número é comparado com o mesmo dia da semana passada (quinta com quinta). Se o dia é hoje, a semana passada é contada só até o mesmo horário de agora, porque o dia ainda não acabou.
 - Gráfico de chegadas por hora, com uma tabela que mostra os mesmos números.
 - Números por prioridade e por local.
 - **Baixar planilha (CSV):** o movimento do dia, um paciente por linha (chegada, chamada, saída, local, espera e duração em minutos), pronto para abrir no Excel.

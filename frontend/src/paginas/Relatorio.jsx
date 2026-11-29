@@ -4,6 +4,7 @@ import AbasDoRelatorio from '../componentes/relatorio/AbasDoRelatorio.jsx'
 import GraficoPorHora from '../componentes/relatorio/GraficoPorHora.jsx'
 import Indicadores from '../componentes/relatorio/Indicadores.jsx'
 import { TabelaPorLocal, TabelaPorPrioridade } from '../componentes/relatorio/Tabelas.jsx'
+import { diaComSemana } from '../componentes/relatorio/datas.js'
 import useRelatorio from '../hooks/useRelatorio.js'
 
 /**
@@ -60,6 +61,11 @@ export default function Relatorio() {
 
       {/* Enquanto carrega outro dia, os números antigos ficam apagados */}
       <div className={carregando ? 'desatualizado' : undefined}>
+        <p className="dica">
+          “vs. anterior” compara com {diaComSemana(dados.comparacao.dia)}, o mesmo dia da semana passada
+          {/* Hoje ainda não acabou: o servidor contou a semana passada só até agora */}
+          {dados.comparacao.ate && `, até as ${dados.comparacao.ate}`}.
+        </p>
         <Indicadores dados={dados} />
 
         <section className="grafico">

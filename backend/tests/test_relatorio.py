@@ -4,7 +4,8 @@ from datetime import date, datetime
 
 import pytest
 
-from app import formatar_minutos, horas_do_grafico, relatorio_do_dia
+import app as modulo_app
+from app import como_estava_as, formatar_minutos, horas_do_grafico, relatorio_do_dia
 
 DIA = date(2026, 11, 18)
 
@@ -141,6 +142,29 @@ def test_quem_nao_compareceu_nao_conta_como_atendido(criar_paciente):
     assert dados["espera_media"] == pytest.approx((10 + 40) / 2)
 
 
+# ---------- "Foto" do dia num horário (para comparar com hoje) ----------
+
+def test_relatorio_ate_um_horario(dia_movimentado):
+    # Às 8h40: Ana (8h) e Bruno (8h30) já tinham chegado e sido chamados;
+    # ninguém tinha terminado (Ana saiu 8h50); Carla e Davi nem chegaram.
+    dados = relatorio_do_dia(DIA, limite=as_(8, 40))
+
+    assert dados["chegaram"] == 2
+    assert dados["atendidos"] == 0
+    assert dados["espera_media"] == pytest.approx((20 + 5) / 2)
+    assert dados["duracao_media"] is None
+
+
+def test_foto_nao_mexe_nos_pacientes_do_banco(criar_paciente):
+    ana = criar_paciente("Ana", status="Concluído", chegada=as_(8),
+                         chamado_em=as_(8, 20), concluido_em=as_(8, 50))
+
+    [foto] = como_estava_as([ana], as_(8, 30))
+
+    assert foto.concluido_em is None and foto.chamado_em == as_(8, 20)
+    assert ana.concluido_em == as_(8, 50)  # o de verdade continua igual
+
+
 # ---------- API (React) ----------
 
 def test_api_do_relatorio(cliente, dia_movimentado):
@@ -162,6 +186,34 @@ def test_api_do_relatorio(cliente, dia_movimentado):
 
     urgente = next(l for l in dados["por_prioridade"] if l["prioridade"] == "Urgente")
     assert urgente["espera_media"] == "5 min"
+
+
+SEMANA_PASSADA = date(2026, 11, 11)  # quarta, como o DIA
+
+
+@pytest.fixture
+def quarta_passada(criar_paciente):
+    criar_paciente("Antes 1", chegada=as_(8, dia=SEMANA_PASSADA))
+    criar_paciente("Antes 2", chegada=as_(15, dia=SEMANA_PASSADA))
+
+
+def test_api_compara_com_o_mesmo_dia_da_semana_passada(cliente, dia_movimentado, quarta_passada):
+    dados = cliente.get("/api/relatorio?dia=2026-11-18").get_json()
+
+    assert dados["comparacao"]["dia"] == "2026-11-11"
+    assert dados["comparacao"]["ate"] is None   # dia que já acabou: conta inteiro
+    assert dados["comparacao"]["chegaram"] == 4 - 2
+
+
+def test_api_hoje_compara_so_ate_o_mesmo_horario(cliente, dia_movimentado, quarta_passada,
+                                                monkeypatch):
+    # "Agora" são 10h de 18/11: da quarta passada, só conta quem chegou até 10h
+    monkeypatch.setattr(modulo_app, "agora", lambda: as_(10))
+
+    dados = cliente.get("/api/relatorio?dia=2026-11-18").get_json()
+
+    assert dados["comparacao"]["ate"] == "10:00"
+    assert dados["comparacao"]["chegaram"] == 4 - 1   # o "Antes 2" (15h) fica de fora
 
 
 def test_api_do_relatorio_dia_vazio(cliente):
