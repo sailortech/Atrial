@@ -1,8 +1,9 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
-import Prioridade from '../componentes/pacientes/Prioridade.jsx'
+import AbasDoRelatorio from '../componentes/relatorio/AbasDoRelatorio.jsx'
 import GraficoPorHora from '../componentes/relatorio/GraficoPorHora.jsx'
 import Indicadores from '../componentes/relatorio/Indicadores.jsx'
+import { TabelaPorLocal, TabelaPorPrioridade } from '../componentes/relatorio/Tabelas.jsx'
 import useRelatorio from '../hooks/useRelatorio.js'
 
 /**
@@ -17,7 +18,7 @@ export default function Relatorio() {
   const [parametros, setParametros] = useSearchParams()
   const dia = parametros.get('dia') ?? '' // vazio = hoje
 
-  const { dados, erro, carregando } = useRelatorio(dia)
+  const { dados, erro, carregando } = useRelatorio(`/api/relatorio?dia=${encodeURIComponent(dia)}`)
 
   if (!dados) {
     return <p className="carregando">{erro ?? 'Carregando...'}</p>
@@ -28,6 +29,8 @@ export default function Relatorio() {
 
   return (
     <>
+      <AbasDoRelatorio />
+
       <div className="titulo-com-acao">
         <h2>Relatório do dia</h2>
         {/* Um <a> comum, e não fetch: quem baixa o arquivo é o próprio
@@ -64,42 +67,8 @@ export default function Relatorio() {
           <GraficoPorHora porHora={dados.por_hora} />
         </section>
 
-        <section>
-          <h3>Por prioridade</h3>
-          <table>
-            <thead>
-              <tr><th>Prioridade</th><th>Chegaram</th><th>Chamados</th><th>Espera média</th></tr>
-            </thead>
-            <tbody>
-              {dados.por_prioridade.map((l) => (
-                <tr key={l.prioridade}>
-                  <td><Prioridade valor={l.prioridade} /></td>
-                  <td>{l.chegaram}</td>
-                  <td>{l.chamados}</td>
-                  <td>{l.espera_media}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-
-        <section>
-          <h3>Por local</h3>
-          <table>
-            <thead>
-              <tr><th>Local</th><th>Atendimentos concluídos</th><th>Duração média</th></tr>
-            </thead>
-            <tbody>
-              {dados.por_local.map((l) => (
-                <tr key={l.local}>
-                  <td>{l.local}</td>
-                  <td>{l.atendidos}</td>
-                  <td>{l.duracao_media}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <TabelaPorPrioridade linhas={dados.por_prioridade} />
+        <TabelaPorLocal linhas={dados.por_local} />
       </div>
     </>
   )

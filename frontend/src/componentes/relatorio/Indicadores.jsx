@@ -1,3 +1,5 @@
+import { porDia } from './datas.js'
+
 /**
  * A linha de números de destaque do topo do relatório.
  *
@@ -17,7 +19,12 @@ function Indicador({ rotulo, valor, extra }) {
 export default function Indicadores({ dados }) {
   return (
     <div className="indicadores">
-      <Indicador rotulo="Chegaram" valor={dados.chegaram} />
+      {/* dados.dias só existe no relatório do período */}
+      <Indicador
+        rotulo="Chegaram"
+        valor={dados.chegaram}
+        extra={dados.dias > 1 ? porDia(dados.chegaram, dados.dias) : undefined}
+      />
       <Indicador
         rotulo="Atendidos"
         valor={dados.atendidos}

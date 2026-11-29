@@ -544,6 +544,59 @@ button.perigo:hover:not(:disabled) {
 
 /* ----- Relatório ----- */
 
+/* "Um dia | Período": abas com um traço embaixo da que está aberta */
+.abas {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--linha);
+  margin-bottom: 8px;
+}
+
+.abas a {
+  padding: 8px 14px;
+  color: var(--texto-suave);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px; /* o traço fica por cima da linha de baixo */
+}
+
+.abas a:hover {
+  color: var(--texto);
+}
+
+.abas a.active {
+  color: var(--link);
+  border-bottom-color: var(--link);
+  font-weight: bold;
+}
+
+/* Atalhos de período ("Últimos 7 dias"...): pílulas */
+.atalhos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.atalhos a {
+  padding: 4px 12px;
+  border: 1px solid var(--linha);
+  border-radius: 999px;
+  color: var(--texto);
+  text-decoration: none;
+  font-size: 0.9rem;
+}
+
+.atalhos a:hover {
+  background: var(--fundo-hover);
+}
+
+.atalhos a[aria-current="true"] {
+  border-color: var(--link);
+  color: var(--link);
+  font-weight: bold;
+}
+
 .relatorio-dia {
   display: flex;
   align-items: center;

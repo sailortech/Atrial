@@ -850,19 +850,21 @@ def media(valores):
     return sum(valores) / len(valores) if valores else None
 
 
-def no_dia(momento, dia):
-    return momento is not None and momento.date() == dia
+def no_periodo(momento, inicio, fim):
+    """O momento caiu entre os dias inicio e fim (os dois inclusive)?"""
+    return momento is not None and inicio <= momento.date() <= fim
 
 
-def pacientes_do_dia(dia):
-    """Todo mundo que teve ALGUM momento no dia (chegou, foi chamado ou
-    saiu), em ordem de chegada. Usada pelo relatório e pela planilha:
-    assim os dois nunca discordam sobre quem conta."""
-    inicio = datetime.combine(dia, datetime.min.time())
-    fim = inicio + timedelta(days=1)
+def pacientes_do_periodo(inicio, fim):
+    """Todo mundo que teve ALGUM momento entre os dias inicio e fim
+    (chegou, foi chamado ou saiu), em ordem de chegada. Usada pelos
+    relatórios e pela planilha: assim nunca discordam sobre quem conta."""
+    comeco = datetime.combine(inicio, datetime.min.time())
+    # "< meia-noite do dia seguinte" pega o último dia inteiro
+    final = datetime.combine(fim, datetime.min.time()) + timedelta(days=1)
 
     def entre(coluna):
-        return db.and_(coluna >= inicio, coluna < fim)
+        return db.and_(coluna >= comeco, coluna < final)
 
     return Paciente.query.filter(db.or_(
         entre(Paciente.chegada),
@@ -871,24 +873,78 @@ def pacientes_do_dia(dia):
     )).order_by(Paciente.chegada, Paciente.id).all()
 
 
-def relatorio_do_dia(dia):
-    """Números de um dia de atendimento. Devolve um dicionário.
+def pacientes_do_dia(dia):
+    return pacientes_do_periodo(dia, dia)
+
+
+def separar_movimento(pacientes, inicio, fim):
+    """Separa os pacientes pelo que aconteceu com cada um no período.
 
     Cada número usa o horário que faz sentido para ele:
-    - chegaram: quem CHEGOU no dia
-    - espera: quem foi CHAMADO no dia (chegada -> chamada)
-    - atendidos/duração: quem foi CONCLUÍDO no dia (chamada -> conclusão)
+    - chegaram: quem CHEGOU no período
+    - chamados (espera): quem foi CHAMADO no período (chegada -> chamada)
+    - concluidos (duração): quem foi CONCLUÍDO no período (chamada -> conclusão)
     """
-    # As contas são feitas em Python (e não em SQL) por serem mais
-    # fáceis de ler; para o movimento de um dia, são poucas linhas.
-    pacientes = pacientes_do_dia(dia)
+    encerrados = [p for p in pacientes if no_periodo(p.concluido_em, inicio, fim)]
+    return {
+        "chegaram": [p for p in pacientes if no_periodo(p.chegada, inicio, fim)],
+        "chamados": [p for p in pacientes if no_periodo(p.chamado_em, inicio, fim)],
+        # Só quem foi atendido de verdade entra em "atendidos" e na duração
+        "concluidos": [p for p in encerrados if p.status == "Concluído"],
+        "ausentes": [p for p in encerrados if p.status == "Não compareceu"],
+    }
 
-    chegaram = [p for p in pacientes if no_dia(p.chegada, dia)]
-    chamados = [p for p in pacientes if no_dia(p.chamado_em, dia)]
-    encerrados = [p for p in pacientes if no_dia(p.concluido_em, dia)]
-    # Só quem foi atendido de verdade entra em "atendidos" e na duração
-    concluidos = [p for p in encerrados if p.status == "Concluído"]
-    ausentes = [p for p in encerrados if p.status == "Não compareceu"]
+
+def relatorio_do_dia(dia):
+    """Números de um dia de atendimento: os do período de um dia só,
+    mais as chegadas por hora."""
+    pacientes = pacientes_do_dia(dia)
+    dados = numeros_do_periodo(pacientes, dia, dia)
+
+    # Chegadas por hora: {8: 3, 9: 5, ...}
+    por_hora = {}
+    for p in separar_movimento(pacientes, dia, dia)["chegaram"]:
+        por_hora[p.chegada.hour] = por_hora.get(p.chegada.hour, 0) + 1
+
+    return {"dia": dia, **dados, "por_hora": por_hora}
+
+
+def relatorio_do_periodo(inicio, fim):
+    """Números de vários dias juntos, mais uma linha para cada dia.
+
+    As médias do período são calculadas com TODOS os pacientes, e não
+    como "média das médias de cada dia": um dia com 2 pacientes não
+    pode pesar o mesmo que um dia com 40.
+    """
+    pacientes = pacientes_do_periodo(inicio, fim)
+    dados = numeros_do_periodo(pacientes, inicio, fim)
+
+    por_dia = []
+    dia = inicio
+    while dia <= fim:
+        movimento = separar_movimento(pacientes, dia, dia)
+        por_dia.append({
+            "dia": dia,
+            "chegaram": len(movimento["chegaram"]),
+            "atendidos": len(movimento["concluidos"]),
+            "nao_compareceram": len(movimento["ausentes"]),
+            "espera_media": media(
+                minutos_entre(p.chegada, p.chamado_em) for p in movimento["chamados"]
+            ),
+        })
+        dia += timedelta(days=1)
+
+    return {"inicio": inicio, "fim": fim, **dados, "por_dia": por_dia}
+
+
+def numeros_do_periodo(pacientes, inicio, fim):
+    """As contas em comum do relatório do dia e do período."""
+    # As contas são feitas em Python (e não em SQL) por serem mais
+    # fáceis de ler; para o movimento de uma clínica, são poucas linhas.
+    movimento = separar_movimento(pacientes, inicio, fim)
+    chegaram = movimento["chegaram"]
+    chamados = movimento["chamados"]
+    concluidos = movimento["concluidos"]
 
     esperas = [minutos_entre(p.chegada, p.chamado_em) for p in chamados]
     esperas = [e for e in esperas if e is not None]
@@ -905,24 +961,17 @@ def relatorio_do_dia(dia):
             ),
         })
 
-    # Chegadas por hora: {8: 3, 9: 5, ...}
-    por_hora = {}
-    for p in chegaram:
-        por_hora[p.chegada.hour] = por_hora.get(p.chegada.hour, 0) + 1
-
     return {
-        "dia": dia,
         "chegaram": len(chegaram),
         "atendidos": len(concluidos),
-        "nao_compareceram": len(ausentes),
+        "nao_compareceram": len(movimento["ausentes"]),
         "espera_media": media(esperas),
         "maior_espera": max(esperas) if esperas else None,
         "duracao_media": media(
             minutos_entre(p.chamado_em, p.concluido_em) for p in concluidos
         ),
         "por_prioridade": por_prioridade,
-        "por_hora": por_hora,
-        # Quantos atendimentos cada local concluiu no dia
+        # Quantos atendimentos cada local concluiu no período
         "por_local": [
             {
                 "local": local,
@@ -1608,6 +1657,68 @@ def api_relatorio():
         por_hora=[
             {"hora": hora, "total": por_hora.get(hora, 0)}
             for hora in (horas_do_grafico(por_hora) if por_hora else [])
+        ],
+        por_prioridade=[
+            {**linha, "espera_media": formatar_minutos(linha["espera_media"])}
+            for linha in dados["por_prioridade"]
+        ],
+        por_local=[
+            {**linha, "duracao_media": formatar_minutos(linha["duracao_media"])}
+            for linha in dados["por_local"]
+        ],
+    )
+
+
+DIAS_DO_PERIODO_PADRAO = 7
+DIAS_DO_PERIODO_MAXIMO = 366  # um ano (bissexto inclusive)
+
+
+def data_do_pedido(nome):
+    """?inicio=2026-11-18 -> date; sem nada (ou inválido) -> None."""
+    try:
+        return date.fromisoformat(request.args.get(nome, ""))
+    except ValueError:
+        return None
+
+
+def periodo_do_pedido():
+    """?inicio=...&fim=... escolhem o período. Sem nada, os últimos
+    7 dias (até hoje). Pedido estranho não dá erro: vira algo razoável."""
+    fim = data_do_pedido("fim") or date.today()
+    inicio = data_do_pedido("inicio") or fim - timedelta(days=DIAS_DO_PERIODO_PADRAO - 1)
+    if inicio > fim:  # escolheu as datas trocadas
+        inicio, fim = fim, inicio
+    # Um período gigante faria o servidor montar milhares de dias à toa
+    inicio = max(inicio, fim - timedelta(days=DIAS_DO_PERIODO_MAXIMO - 1))
+    return inicio, fim
+
+
+@app.get("/api/relatorio/periodo")
+def api_relatorio_periodo():
+    """Os números de vários dias, para comparar (semana, mês...).
+    Igual ao do dia: tempos formatados e uma linha por dia (inclusive
+    os dias sem ninguém, para o gráfico não "pular" dias)."""
+    inicio, fim = periodo_do_pedido()
+    dados = relatorio_do_periodo(inicio, fim)
+
+    return jsonify(
+        inicio=inicio.isoformat(),
+        fim=fim.isoformat(),
+        hoje=date.today().isoformat(),
+        dias=len(dados["por_dia"]),
+        chegaram=dados["chegaram"],
+        atendidos=dados["atendidos"],
+        nao_compareceram=dados["nao_compareceram"],
+        espera_media=formatar_minutos(dados["espera_media"]),
+        maior_espera=formatar_minutos(dados["maior_espera"]),
+        duracao_media=formatar_minutos(dados["duracao_media"]),
+        por_dia=[
+            {
+                **linha,
+                "dia": linha["dia"].isoformat(),
+                "espera_media": formatar_minutos(linha["espera_media"]),
+            }
+            for linha in dados["por_dia"]
         ],
         por_prioridade=[
             {**linha, "espera_media": formatar_minutos(linha["espera_media"])}

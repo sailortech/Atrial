@@ -9,6 +9,7 @@ import MinhaSenha from './paginas/MinhaSenha.jsx'
 import NovoPaciente from './paginas/NovoPaciente.jsx'
 import Pacientes from './paginas/Pacientes.jsx'
 import Relatorio from './paginas/Relatorio.jsx'
+import RelatorioPeriodo from './paginas/RelatorioPeriodo.jsx'
 import Usuarios from './paginas/Usuarios.jsx'
 import { SessaoProvider } from './sessao.jsx'
 
@@ -37,6 +38,7 @@ export default function App() {
             {/* :id = pedaço variável (o EditarPaciente lê com useParams) */}
             <Route path="/pacientes/:id/editar" element={<EditarPaciente />} />
             <Route path="/relatorio" element={<Relatorio />} />
+            <Route path="/relatorio/periodo" element={<RelatorioPeriodo />} />
             <Route path="/minha-senha" element={<MinhaSenha />} />
 
             {/* Portaria dentro da portaria: além de logado, precisa ser admin */}

@@ -39,6 +39,11 @@ O projeto tem duas partes:
 - Números por prioridade e por local.
 - **Baixar planilha (CSV):** o movimento do dia, um paciente por linha (chegada, chamada, saída, local, espera e duração em minutos), pronto para abrir no Excel.
 
+**Relatório do período** (`/app/relatorio/periodo`, aba "Período")
+- Os mesmos números somados de vários dias, com a média de chegadas por dia.
+- Atalhos: últimos 7 dias (o padrão), últimos 30 dias, este mês, mês passado; ou qualquer data de início e fim (até 1 ano).
+- Gráfico de chegadas por dia e a tabela "Dia a dia". Clicar num dia abre o relatório daquele dia.
+
 **Usuários e segurança**
 - Login obrigatório em todas as telas, menos no painel da TV.
 - Dois papéis: **Recepção** (fila e relatório) e **Administração** (também cadastra locais e usuários).
@@ -259,7 +264,8 @@ Dentro do `app.py`, as partes estão separadas por comentários (`# ---------- L
 - **Desativar em vez de apagar** (locais e usuários): o histórico continua fazendo sentido.
 - **`chamado_em` × `ultima_chamada`:** a espera é medida até a **primeira** chamada. Chamar de novo quem não apareceu não aumenta a espera no relatório.
 - **Cores só em variáveis CSS:** todas as cores das telas ficam no topo do `app.css`, com um conjunto para o tema claro e outro para o escuro, e o contraste de cada texto foi conferido nos dois. Trocar de tema é só trocar o valor das variáveis.
-- **Relatório:** as contas são feitas em Python, e não em SQL, porque fica mais fácil de ler. Com o movimento de um dia, são poucas linhas. O desenho do gráfico é feito pelo React.
+- **Relatório:** as contas são feitas em Python, e não em SQL, porque fica mais fácil de ler. Com o movimento de uma clínica, são poucas linhas. O desenho do gráfico é feito pelo React.
+- **Dia e período usam as mesmas contas:** o relatório do dia é um período de um dia só (`numeros_do_periodo`), então as duas telas nunca discordam. As médias do período usam todos os pacientes, e não a média das médias de cada dia (um dia com 2 pacientes não pode pesar o mesmo que um dia com 40).
 - **Planilha sem CPF nem contatos:** um arquivo baixado é copiado, mandado por e-mail e esquecido na pasta Downloads. Por isso a planilha leva só o necessário para o controle do atendimento. Ela usa `;` e começa com o BOM do UTF-8 para o Excel em português separar as colunas e mostrar os acentos, e um texto que começa com `=`, `+`, `-` ou `@` ganha um `'` na frente para não virar fórmula (*CSV injection*).
 
 ## Telas e API
@@ -272,6 +278,7 @@ O React mora em **`/app/`**:
 | `/app/pacientes/novo` | Cadastro de paciente |
 | `/app/pacientes/:id/editar` | Edição de paciente (e, numa área separada, excluir) |
 | `/app/relatorio?dia=AAAA-MM-DD` | Relatório do dia, com o gráfico de chegadas por hora |
+| `/app/relatorio/periodo?inicio=AAAA-MM-DD&fim=AAAA-MM-DD` | Relatório de vários dias, com o gráfico de chegadas por dia |
 | `/app/minha-senha` | Trocar a própria senha (com senha provisória, é a única tela liberada) |
 | `/app/locais` | Locais de atendimento (só administração) |
 | `/app/usuarios` | Usuários: criar, mudar papel, desativar, redefinir senha (só administração) |

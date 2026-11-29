@@ -137,13 +137,30 @@ def cliente_admin(app, admin):
 CPFS_VALIDOS = ["52998224725", "11144477735", "39053344705", "15350946056"]
 
 
+def mais_cpfs_validos():
+    """Os 4 CPFs acima e, depois deles, quantos mais o teste precisar,
+    calculados com os dígitos verificadores (a mesma regra do app)."""
+    yield from CPFS_VALIDOS
+    from app import cpf_valido
+
+    base = 100000000
+    while True:
+        base += 1
+        numeros = str(base)
+        for _ in range(2):  # os dois dígitos verificadores
+            soma = sum(int(d) * peso for d, peso in zip(numeros, range(len(numeros) + 1, 1, -1)))
+            numeros += str(soma * 10 % 11 % 10)
+        if cpf_valido(numeros):  # confere com a função de verdade
+            yield numeros
+
+
 @pytest.fixture
 def criar_paciente(app):
     """Fábrica de pacientes: criar_paciente("Ana", prioridade="Urgente").
 
     Preenche o que o teste não informar com valores padrão.
     """
-    contador = iter(CPFS_VALIDOS)
+    contador = mais_cpfs_validos()
 
     def criar(nome, chegou_ha_min=0, **campos):
         dados = {
