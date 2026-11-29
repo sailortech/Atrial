@@ -20,6 +20,7 @@ O projeto tem duas partes:
 **Fila e atendimento**
 - Cadastro e edição de pacientes, com validação de CPF (dígitos verificadores) e de data de nascimento.
 - Fila ordenada por prioridade (**Urgente → Preferencial → Normal**) e, no empate, por ordem de chegada.
+- **Aviso de espera longa:** quem passa do limite da sua prioridade ganha uma etiqueta vermelha ("acima de 30 min") e uma marca na linha, e o título da fila diz quantos estão nessa situação. Limites: Urgente 10 min, Preferencial 20 min, Normal 30 min. Para mudar, edite `LIMITES_DE_ESPERA` no `backend/app.py`.
 - **Chamar próximo** para um local (triagem, consultório...). O último local escolhido fica lembrado.
 - **Chamar de novo**, para quem não apareceu, e **Não compareceu**, para encerrar sem atendimento.
 - Tempo de espera e duração de cada atendimento.

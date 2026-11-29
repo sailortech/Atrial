@@ -282,6 +282,12 @@ HASH_PARA_IGUALAR_TEMPO = generate_password_hash(secrets.token_hex(16))
 
 PRIORIDADES = ["Normal", "Preferencial", "Urgente"]
 
+# Quantos minutos na fila (sem ser chamado) já é "esperando demais",
+# por prioridade. Quem passa disso ganha um aviso na lista da recepção.
+# Urgente tem o limite mais curto: 15 min é pouco para um caso normal,
+# mas é muito para um urgente. Ajuste à realidade da clínica.
+LIMITES_DE_ESPERA = {"Urgente": 10, "Preferencial": 20, "Normal": 30}
+
 # Status de quem já saiu da fila e do atendimento (vão para o histórico)
 STATUS_ENCERRADOS = ["Concluído", "Não compareceu"]
 
@@ -353,8 +359,18 @@ def formatar_duracao(inicio, fim=None):
     if inicio is None:
         return "-"
 
-    fim = fim or datetime.now()
+    fim = fim or agora()
     return formatar_minutos((fim - inicio).total_seconds() / 60)
+
+
+def espera_longa(paciente):
+    """O paciente está na fila há mais tempo que o limite da prioridade
+    dele? Só vale para quem ainda está aguardando: depois de chamado,
+    a espera acabou."""
+    if paciente.status != "Aguardando" or paciente.chegada is None:
+        return False
+    limite = LIMITES_DE_ESPERA.get(paciente.prioridade, LIMITES_DE_ESPERA["Normal"])
+    return minutos_entre(paciente.chegada, agora()) > limite
 
 
 def formatar_minutos(minutos):
@@ -1554,6 +1570,9 @@ def paciente_json(paciente, posicao=None):
         "chegada": formatar_hora(paciente.chegada),
         "chamado_em": formatar_hora(paciente.chamado_em),
         "esperando_ha": formatar_duracao(paciente.chegada),
+        # Passou do limite da prioridade? (o React mostra um aviso)
+        "espera_longa": espera_longa(paciente),
+        "limite_de_espera": LIMITES_DE_ESPERA.get(paciente.prioridade),
         "esperou": formatar_duracao(paciente.chegada, paciente.chamado_em),
         "duracao": formatar_duracao(paciente.chamado_em, paciente.concluido_em),
         "encerrado_em": (

@@ -509,6 +509,32 @@ textarea {
   margin-top: 0; /* a margem agora é da linha toda, não só do botão */
 }
 
+/* ----- Espera longa (fila) -----
+   Usa as cores de erro, cujo contraste já foi conferido nos dois temas. */
+
+.etiqueta-alerta {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--erro-fundo);
+  color: var(--erro-texto);
+  font-size: 0.8rem;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+/* Um traço vermelho no começo da linha: dá para achar de longe */
+tr.espera-longa td:first-child {
+  box-shadow: inset 4px 0 0 var(--erro-texto);
+}
+
+h3 .aviso-espera {
+  margin-left: 12px;
+  color: var(--erro-texto);
+  font-size: 0.9rem;
+}
+
 /* "editar" discreto ao lado do nome, nas tabelas */
 td a.editar {
   margin-left: 8px;
