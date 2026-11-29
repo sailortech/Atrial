@@ -21,6 +21,10 @@ function periodo(inicio, fim) {
     chegaram: 2 * por_dia.length, atendidos: 2 * por_dia.length, nao_compareceram: 0,
     espera_media: '10 min', maior_espera: '15 min', duracao_media: '20 min',
     por_dia, por_prioridade: [], por_local: [],
+    comparacao: {
+      inicio: somarDias(inicio, -por_dia.length), fim: somarDias(inicio, -1),
+      chegaram: 5, atendidos: -2, espera_media: 0, duracao_media: null,
+    },
   }
 }
 
@@ -105,6 +109,18 @@ it('média de chegadas por dia', async () => {
   desenhar('/relatorio/periodo?inicio=2026-11-16&fim=2026-11-18')
 
   expect(await screen.findByText('2 por dia')).toBeInTheDocument() // 6 em 3 dias
+})
+
+it('cada cartão compara com o período anterior', async () => {
+  desenhar('/relatorio/periodo?inicio=2026-11-16&fim=2026-11-18')
+
+  expect(await screen.findByText(/compara com 13\/11 a 15\/11, os 3 dias antes/)).toBeInTheDocument()
+  // selector: só o rótulo do cartão ("Chegaram" também é coluna da tabela)
+  const cartao = (rotulo) => screen.getByText(rotulo, { selector: '.indicador-rotulo' }).parentElement
+  expect(cartao('Chegaram')).toHaveTextContent('↑ 5 vs. anterior')
+  expect(cartao('Atendidos')).toHaveTextContent('↓ 2 vs. anterior')
+  expect(cartao('Espera média')).toHaveTextContent('igual ao anterior')
+  expect(cartao('Duração média')).toHaveTextContent('sem dados antes')
 })
 
 it('a média usa vírgula e no máximo uma casa', () => {

@@ -937,6 +937,35 @@ def relatorio_do_periodo(inicio, fim):
     return {"inicio": inicio, "fim": fim, **dados, "por_dia": por_dia}
 
 
+def periodo_anterior(inicio, fim):
+    """O período do mesmo tamanho logo antes: 23/11 a 29/11 -> 16/11 a 22/11."""
+    dias = (fim - inicio).days + 1
+    return inicio - timedelta(days=dias), inicio - timedelta(days=1)
+
+
+def minutos_da_tela(minutos):
+    """Os minutos como a tela mostra (formatar_minutos corta os
+    segundos: 24,9 -> "24 min"). A diferença é feita com ESTES números,
+    para bater com o que a pessoa lê: 24 e 21 -> 3, e não 2,8."""
+    return None if minutos is None else int(minutos)
+
+
+def comparar_periodos(atual, anterior):
+    """Quanto cada número mudou (atual - anterior). None quando falta
+    um dos lados (ex.: ninguém foi atendido no período anterior)."""
+    def diferenca(a, b):
+        return None if a is None or b is None else a - b
+
+    return {
+        "chegaram": atual["chegaram"] - anterior["chegaram"],
+        "atendidos": atual["atendidos"] - anterior["atendidos"],
+        "espera_media": diferenca(minutos_da_tela(atual["espera_media"]),
+                                  minutos_da_tela(anterior["espera_media"])),
+        "duracao_media": diferenca(minutos_da_tela(atual["duracao_media"]),
+                                   minutos_da_tela(anterior["duracao_media"])),
+    }
+
+
 def numeros_do_periodo(pacientes, inicio, fim):
     """As contas em comum do relatório do dia e do período."""
     # As contas são feitas em Python (e não em SQL) por serem mais
@@ -1740,7 +1769,16 @@ def api_relatorio_periodo():
     inicio, fim = periodo_do_pedido()
     dados = relatorio_do_periodo(inicio, fim)
 
+    # O mesmo número de dias logo antes, para comparar ("↑ 12")
+    antes_inicio, antes_fim = periodo_anterior(inicio, fim)
+    antes = relatorio_do_periodo(antes_inicio, antes_fim)
+
     return jsonify(
+        comparacao={
+            "inicio": antes_inicio.isoformat(),
+            "fim": antes_fim.isoformat(),
+            **comparar_periodos(dados, antes),
+        },
         inicio=inicio.isoformat(),
         fim=fim.isoformat(),
         hoje=date.today().isoformat(),

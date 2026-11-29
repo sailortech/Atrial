@@ -41,6 +41,7 @@ O projeto tem duas partes:
 
 **Relatório do período** (`/app/relatorio/periodo`, aba "Período")
 - Os mesmos números somados de vários dias, com a média de chegadas por dia.
+- Cada número é comparado com o período anterior do mesmo tamanho (para 23/11 a 29/11, os dias 16/11 a 22/11): "↑ 12 vs. anterior". A seta não tem cor de "bom" ou "ruim": quem lê interpreta.
 - Atalhos: últimos 7 dias (o padrão), últimos 30 dias, este mês, mês passado; ou qualquer data de início e fim (até 1 ano).
 - Gráfico de chegadas por dia e a tabela "Dia a dia". Clicar num dia abre o relatório daquele dia.
 - **Baixar planilha (CSV):** o movimento de todos os dias do período num arquivo só, com uma coluna "Dia" (o dia da chegada) na frente.

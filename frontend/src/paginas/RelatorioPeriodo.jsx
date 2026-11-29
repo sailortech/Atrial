@@ -83,6 +83,10 @@ export default function RelatorioPeriodo() {
 
       {/* Enquanto carrega outro período, os números antigos ficam apagados */}
       <div className={carregando ? 'desatualizado' : undefined}>
+        <p className="dica">
+          “vs. anterior” compara com {diaCurto(dados.comparacao.inicio)} a {diaCurto(dados.comparacao.fim)},
+          {' '}{dados.dias === 1 ? 'o dia antes' : `os ${dados.dias} dias antes`}.
+        </p>
         <Indicadores dados={dados} />
 
         <section className="grafico">

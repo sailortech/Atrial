@@ -633,6 +633,15 @@ button.perigo:hover:not(:disabled) {
   font-size: 0.9rem;
 }
 
+/* "↑ 12 vs. anterior": cor neutra de propósito (veja comparacao.js) */
+.indicador-variacao {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--linha);
+  color: var(--texto-suave);
+  font-size: 0.85rem;
+}
+
 .indicador-valor {
   font-size: 2rem;
   font-weight: bold;

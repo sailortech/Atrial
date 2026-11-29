@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app import relatorio_do_dia, relatorio_do_periodo
+from app import comparar_periodos, periodo_anterior, relatorio_do_dia, relatorio_do_periodo
 
 SEG = date(2026, 11, 16)
 TER = date(2026, 11, 17)
@@ -86,6 +86,39 @@ def test_o_ultimo_dia_entra_inteiro(criar_paciente):
     criar_paciente("Tarde da noite", chegada=as_(QUA, 23, 59))
 
     assert relatorio_do_periodo(SEG, QUA)["chegaram"] == 1
+
+
+# ---------- Comparação com o período anterior ----------
+
+def test_periodo_anterior_tem_o_mesmo_tamanho_e_encosta_no_inicio():
+    assert periodo_anterior(date(2026, 11, 23), date(2026, 11, 29)) == (
+        date(2026, 11, 16), date(2026, 11, 22))
+    assert periodo_anterior(QUA, QUA) == (TER, TER)                   # um dia: a véspera
+    assert periodo_anterior(date(2026, 3, 1), date(2026, 3, 31)) == (  # 31 dias para trás
+        date(2026, 1, 29), date(2026, 2, 28))
+
+
+def test_comparacao_usa_os_minutos_que_a_tela_mostra():
+    atual = {"chegaram": 10, "atendidos": 8, "espera_media": 24.9, "duracao_media": 20.0}
+    anterior = {"chegaram": 4, "atendidos": 9, "espera_media": 21.1, "duracao_media": None}
+
+    assert comparar_periodos(atual, anterior) == {
+        "chegaram": 6,
+        "atendidos": -1,
+        "espera_media": 3,        # a tela mostra 24 e 21 -> 3 (e não 3,8)
+        "duracao_media": None,    # antes ninguém foi atendido: não há o que comparar
+    }
+
+
+def test_api_compara_com_os_dias_anteriores(cliente, tres_dias):
+    # Período anterior a 17-18/11 = 15-16/11; segunda (16) tem a Ana
+    # (espera 10). 17-18/11: 4 chegadas, espera 40.
+    dados = cliente.get("/api/relatorio/periodo?inicio=2026-11-17&fim=2026-11-18").get_json()
+
+    assert dados["comparacao"] == {
+        "inicio": "2026-11-15", "fim": "2026-11-16",
+        "chegaram": 3, "atendidos": 2, "espera_media": 30, "duracao_media": 0,
+    }
 
 
 # ---------- API (React) ----------
