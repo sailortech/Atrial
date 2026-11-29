@@ -1053,27 +1053,66 @@ def planilha_do_dia(dia):
     copiada, mandada por e-mail, esquecida no Downloads. Quanto menos
     dado pessoal ela levar, menor o estrago se cair em mãos erradas.
     """
+    linhas = [linha_da_planilha(p, dia) for p in pacientes_do_dia(dia)]
+    return texto_da_planilha(COLUNAS_DA_PLANILHA, linhas)
+
+
+def planilha_do_periodo(inicio, fim):
+    """O movimento de vários dias, num arquivo só.
+
+    Igual à do dia, com uma coluna "Dia" na frente: o dia em que o
+    paciente CHEGOU (ou, para registros antigos sem chegada, o primeiro
+    horário que ele tiver). Os horários da linha são relativos a esse
+    dia: só levam a data quando caem em outro dia.
+    """
+    linhas = []
+    for p in pacientes_do_periodo(inicio, fim):
+        dia = (p.chegada or p.chamado_em or p.concluido_em).date()
+        linhas.append([dia.strftime("%d/%m/%Y")] + linha_da_planilha(p, dia))
+    return texto_da_planilha(["Dia"] + COLUNAS_DA_PLANILHA, linhas)
+
+
+def linha_da_planilha(p, dia):
+    """As colunas de COLUNAS_DA_PLANILHA para um paciente. "dia" é o
+    dia de referência: horários nele saem só como "14:32"."""
+    return [
+        hora_na_planilha(p.chegada, dia),
+        celula_segura(p.nome),
+        p.prioridade,
+        p.status,
+        hora_na_planilha(p.chamado_em, dia),
+        celula_segura(p.local or ""),
+        hora_na_planilha(p.concluido_em, dia),
+        minutos_inteiros(p.chegada, p.chamado_em),
+        # Só quem foi atendido de verdade tem duração de atendimento
+        minutos_inteiros(p.chamado_em, p.concluido_em)
+        if p.status == "Concluído" else "",
+        "Sim" if p.foi_rechamado else "Não",
+    ]
+
+
+def texto_da_planilha(cabecalho, linhas):
+    """Monta o CSV no jeito do Excel brasileiro (veja planilha_do_dia)."""
     saida = io.StringIO()
     escritor = csv.writer(saida, delimiter=";")
-    escritor.writerow(COLUNAS_DA_PLANILHA)
-
-    for p in pacientes_do_dia(dia):
-        escritor.writerow([
-            hora_na_planilha(p.chegada, dia),
-            celula_segura(p.nome),
-            p.prioridade,
-            p.status,
-            hora_na_planilha(p.chamado_em, dia),
-            celula_segura(p.local or ""),
-            hora_na_planilha(p.concluido_em, dia),
-            minutos_inteiros(p.chegada, p.chamado_em),
-            # Só quem foi atendido de verdade tem duração de atendimento
-            minutos_inteiros(p.chamado_em, p.concluido_em)
-            if p.status == "Concluído" else "",
-            "Sim" if p.foi_rechamado else "Não",
-        ])
-
+    escritor.writerow(cabecalho)
+    escritor.writerows(linhas)
     return "\ufeff" + saida.getvalue()
+
+
+def resposta_de_planilha(texto, nome_do_arquivo):
+    """Content-Disposition: attachment = "salve como arquivo", em vez de
+    o navegador mostrar o texto na tela."""
+    return Response(
+        texto,
+        mimetype="text/csv",
+        headers={
+            "Content-Disposition": f'attachment; filename="{nome_do_arquivo}"',
+            # Dado de paciente: não guardar cópia em cache (computador
+            # da recepção é compartilhado)
+            "Cache-Control": "no-store",
+        },
+    )
 
 
 def dia_do_pedido():
@@ -1734,20 +1773,19 @@ def api_relatorio_periodo():
 @app.get("/api/relatorio/planilha")
 def api_relatorio_planilha():
     """Baixa a planilha do dia (?dia=AAAA-MM-DD; sem nada, hoje).
-
-    Content-Disposition: attachment = "salve como arquivo", em vez de
-    o navegador mostrar o texto na tela. O nome do arquivo leva o dia.
-    """
+    O nome do arquivo leva o dia."""
     dia = dia_do_pedido()
-    return Response(
-        planilha_do_dia(dia),
-        mimetype="text/csv",
-        headers={
-            "Content-Disposition": f'attachment; filename="atrial-{dia.isoformat()}.csv"',
-            # Dado de paciente: não guardar cópia em cache (computador
-            # da recepção é compartilhado)
-            "Cache-Control": "no-store",
-        },
+    return resposta_de_planilha(planilha_do_dia(dia), f"atrial-{dia.isoformat()}.csv")
+
+
+@app.get("/api/relatorio/periodo/planilha")
+def api_relatorio_periodo_planilha():
+    """Baixa a planilha do período (?inicio=...&fim=..., com as mesmas
+    regras do relatório do período: sem nada, os últimos 7 dias)."""
+    inicio, fim = periodo_do_pedido()
+    return resposta_de_planilha(
+        planilha_do_periodo(inicio, fim),
+        f"atrial-{inicio.isoformat()}-a-{fim.isoformat()}.csv",
     )
 
 

@@ -1,10 +1,11 @@
-"""Testes da planilha do dia (CSV), em /api/relatorio/planilha."""
+"""Testes das planilhas (CSV): do dia, em /api/relatorio/planilha,
+e do período, em /api/relatorio/periodo/planilha."""
 
 import csv
 import io
 from datetime import date, datetime
 
-from app import celula_segura, planilha_do_dia
+from app import COLUNAS_DA_PLANILHA, celula_segura, planilha_do_dia, planilha_do_periodo
 
 DIA = date(2026, 11, 18)
 
@@ -107,3 +108,60 @@ def test_rota_baixa_o_arquivo_do_dia(cliente, criar_paciente):
 
 def test_rota_exige_login(cliente_anonimo):
     assert cliente_anonimo.get("/api/relatorio/planilha").status_code == 401
+
+
+# ---------- Planilha do período ----------
+
+def test_periodo_junta_os_dias_com_a_coluna_dia(criar_paciente):
+    criar_paciente("Ana", chegada=as_(8, dia=date(2026, 11, 16)))
+    criar_paciente("Bruno", chegada=as_(9, dia=date(2026, 11, 18)))
+    criar_paciente("Fora", chegada=as_(9, dia=date(2026, 11, 19)))
+
+    linhas = ler(planilha_do_periodo(date(2026, 11, 16), DIA))
+
+    assert list(linhas[0]) == ["Dia"] + COLUNAS_DA_PLANILHA
+    assert [(l["Dia"], l["Nome"], l["Chegada"]) for l in linhas] == [
+        ("16/11/2026", "Ana", "08:00"),
+        ("18/11/2026", "Bruno", "09:00"),
+    ]
+
+
+def test_periodo_horario_em_outro_dia_leva_a_data(criar_paciente):
+    criar_paciente("Virou a noite", status="Concluído",
+                   chegada=as_(23, 50, dia=date(2026, 11, 17)),
+                   chamado_em=as_(0, 10), concluido_em=as_(0, 30))
+
+    linha = ler(planilha_do_periodo(date(2026, 11, 17), DIA))[0]
+
+    assert linha["Dia"] == "17/11/2026"     # o dia da chegada
+    assert linha["Chegada"] == "23:50"
+    assert linha["Chamado às"] == "18/11 00:10"
+    assert linha["Espera (min)"] == "20"
+
+
+def test_periodo_registro_antigo_sem_chegada(criar_paciente):
+    criar_paciente("Antigo", status="Concluído", chegada=None,
+                   chamado_em=as_(10), concluido_em=as_(10, 30))
+
+    linha = ler(planilha_do_periodo(DIA, DIA))[0]
+
+    assert linha["Dia"] == "18/11/2026"
+    assert linha["Chegada"] == ""
+
+
+def test_rota_baixa_o_arquivo_do_periodo(cliente, criar_paciente):
+    criar_paciente("Ana", chegada=as_(8))
+
+    resposta = cliente.get("/api/relatorio/periodo/planilha?inicio=2026-11-12&fim=2026-11-18")
+
+    assert resposta.status_code == 200
+    assert resposta.mimetype == "text/csv"
+    assert resposta.headers["Content-Disposition"] == (
+        'attachment; filename="atrial-2026-11-12-a-2026-11-18.csv"'
+    )
+    assert resposta.headers["Cache-Control"] == "no-store"
+    assert ler(resposta.get_data(as_text=True))[0]["Nome"] == "Ana"
+
+
+def test_rota_do_periodo_exige_login(cliente_anonimo):
+    assert cliente_anonimo.get("/api/relatorio/periodo/planilha").status_code == 401

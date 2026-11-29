@@ -43,6 +43,7 @@ O projeto tem duas partes:
 - Os mesmos números somados de vários dias, com a média de chegadas por dia.
 - Atalhos: últimos 7 dias (o padrão), últimos 30 dias, este mês, mês passado; ou qualquer data de início e fim (até 1 ano).
 - Gráfico de chegadas por dia e a tabela "Dia a dia". Clicar num dia abre o relatório daquele dia.
+- **Baixar planilha (CSV):** o movimento de todos os dias do período num arquivo só, com uma coluna "Dia" (o dia da chegada) na frente.
 
 **Usuários e segurança**
 - Login obrigatório em todas as telas, menos no painel da TV.
@@ -290,7 +291,7 @@ Para o Flask, todo o React é **uma** página: qualquer endereço em `/app/` que
 
 A API fica no fim do `backend/app.py` (seção "API JSON") e segue estas convenções:
 
-- **Arquivos:** `GET /api/relatorio/planilha?dia=AAAA-MM-DD` não devolve JSON, e sim um CSV para baixar (`Content-Disposition: attachment`). O React usa um link comum, e não `fetch`.
+- **Arquivos:** `GET /api/relatorio/planilha?dia=AAAA-MM-DD` e `GET /api/relatorio/periodo/planilha?inicio=...&fim=...` não devolvem JSON, e sim um CSV para baixar (`Content-Disposition: attachment`). O React usa um link comum, e não `fetch`.
 - **Login:** `GET /api/sessao` diz quem está logado e entrega o código CSRF; `POST /api/login` e `POST /api/logout` entram e saem.
 - **Métodos:** `GET` lê, `POST` cria ou executa uma ação, `PUT` salva a edição e `DELETE` apaga (ex.: `GET`, `PUT` e `DELETE` em `/api/pacientes/7`).
 - **CSRF:** todo pedido que muda algo (`POST`, `PUT`, `DELETE`) manda o código no cabeçalho `X-CSRFToken`. O [`src/api.js`](frontend/src/api.js) faz isso sozinho.

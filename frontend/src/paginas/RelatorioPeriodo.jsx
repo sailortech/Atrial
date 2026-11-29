@@ -37,7 +37,17 @@ export default function RelatorioPeriodo() {
     <>
       <AbasDoRelatorio />
 
-      <h2>Relatório do período</h2>
+      <div className="titulo-com-acao">
+        <h2>Relatório do período</h2>
+        {/* Mesmo esquema do relatório do dia: link comum, o navegador baixa */}
+        <a
+          className="botao secundario"
+          href={`/api/relatorio/periodo/planilha?inicio=${dados.inicio}&fim=${dados.fim}`}
+          download
+        >
+          Baixar planilha (CSV)
+        </a>
+      </div>
 
       {erro && <p className="mensagem erro">{erro}</p>}
 

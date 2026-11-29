@@ -79,6 +79,20 @@ it('clicar num atalho busca o período novo', async () => {
   expect(screen.getByRole('link', { name: 'Este mês' })).toHaveAttribute('aria-current', 'true')
 })
 
+it('a planilha é a do período que está na tela', async () => {
+  desenhar('/relatorio/periodo')
+  await linhasDaTabela()
+
+  const link = screen.getByRole('link', { name: 'Baixar planilha (CSV)' })
+  expect(link).toHaveAttribute('href', '/api/relatorio/periodo/planilha?inicio=2026-11-22&fim=2026-11-28')
+  expect(link).toHaveAttribute('download')
+
+  // Trocou o período? A planilha troca junto
+  await userEvent.click(screen.getByRole('link', { name: 'Este mês' }))
+  expect(await screen.findByRole('link', { name: 'Baixar planilha (CSV)' }))
+    .toHaveAttribute('href', '/api/relatorio/periodo/planilha?inicio=2026-11-01&fim=2026-11-28')
+})
+
 it('cada dia da tabela leva ao relatório daquele dia', async () => {
   desenhar('/relatorio/periodo?inicio=2026-11-16&fim=2026-11-18')
 
