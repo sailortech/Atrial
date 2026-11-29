@@ -40,6 +40,11 @@ O projeto tem duas partes:
 - Números por prioridade e por local.
 - **Baixar planilha (CSV):** o movimento do dia, um paciente por linha (chegada, chamada, saída, local, espera e duração em minutos), pronto para abrir no Excel.
 
+**Imprimir / salvar em PDF** (botão "Imprimir" nos dois relatórios, ou Ctrl+P)
+- No papel somem o menu, as abas, os botões e os campos de data. O título ganha a data por extenso, e o pé da folha diz quando e por quem foi emitido.
+- Sai sempre no tema claro, mesmo com o tema escuro escolhido na tela.
+- Cartões, gráfico e linhas de tabela não são cortados na virada da folha, e o cabeçalho das tabelas se repete em cada folha.
+
 **Relatório do período** (`/app/relatorio/periodo`, aba "Período")
 - Os mesmos números somados de vários dias, com a média de chegadas por dia.
 - Cada número é comparado com o período anterior do mesmo tamanho (para 23/11 a 29/11, os dias 16/11 a 22/11): "↑ 12 vs. anterior". A seta não tem cor de "bom" ou "ruim": quem lê interpreta.

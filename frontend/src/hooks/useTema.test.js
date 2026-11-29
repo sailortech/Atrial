@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, expect, it } from 'vitest'
 
-import useTema from './useTema.js'
+import useTema, { imprimirSempreClaro } from './useTema.js'
 
 const raiz = () => document.documentElement
 
@@ -27,6 +27,29 @@ it('escolher escuro: marca o <html> e guarda a escolha', () => {
 
   expect(raiz()).toHaveAttribute('data-tema', 'escuro')
   expect(localStorage.getItem('atrial-tema')).toBe('escuro')
+})
+
+it('imprimir: vira claro durante a impressão e volta ao escolhido depois', () => {
+  const janela = new EventTarget() // uma "janela" de mentira, só com eventos
+  imprimirSempreClaro(janela)
+  const { result } = renderHook(() => useTema())
+  act(() => result.current[1]('escuro'))
+
+  janela.dispatchEvent(new Event('beforeprint'))
+  expect(raiz()).toHaveAttribute('data-tema', 'claro')
+
+  janela.dispatchEvent(new Event('afterprint'))
+  expect(raiz()).toHaveAttribute('data-tema', 'escuro')
+})
+
+it('imprimir no automático: depois da impressão, volta a seguir o sistema', () => {
+  const janela = new EventTarget()
+  imprimirSempreClaro(janela)
+
+  janela.dispatchEvent(new Event('beforeprint'))
+  janela.dispatchEvent(new Event('afterprint'))
+
+  expect(raiz()).not.toHaveAttribute('data-tema')
 })
 
 it('voltar para automático: tira a marca e esquece a escolha', () => {

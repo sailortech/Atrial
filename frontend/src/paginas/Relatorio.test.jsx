@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
-import { expect, it } from 'vitest'
+import { expect, it, vi } from 'vitest'
 
 import { SessaoProvider } from '../sessao.jsx'
 import { simularApi } from '../testes/simularApi.js'
@@ -74,6 +74,24 @@ it('hoje: avisa até que horário a semana passada foi contada', async () => {
 
   expect(await screen.findByText(/sáb 21\/11, o mesmo dia da semana passada, até as 10:30\.$/))
     .toBeInTheDocument()
+})
+
+it('o botão Imprimir abre a impressão do navegador', async () => {
+  const imprimir = vi.spyOn(window, 'print').mockImplementation(() => {})
+  desenhar('/relatorio?dia=2026-11-26')
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Imprimir' }))
+
+  expect(imprimir).toHaveBeenCalledOnce()
+})
+
+it('no papel, o título leva o dia e o pé diz quem emitiu', async () => {
+  desenhar('/relatorio?dia=2026-11-26')
+
+  // so-impressao: na tela, o CSS esconde; o texto está lá para o papel
+  expect(await screen.findByRole('heading', { level: 2 }))
+    .toHaveTextContent('Relatório do dia · qui 26/11/2026')
+  expect(screen.getByText(/^Atrial · emitido em .* por Ana$/)).toHaveClass('so-impressao')
 })
 
 it('sem dia no endereço, usa o dia que o servidor disse que é hoje', async () => {

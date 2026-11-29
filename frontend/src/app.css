@@ -447,13 +447,17 @@ a.botao.principal:hover {
   background: var(--principal-escuro);
 }
 
-/* Ação de apoio (ex.: "Baixar planilha"): contorno, sem fundo */
-a.botao.secundario {
+/* Ação de apoio (ex.: "Baixar planilha", "Imprimir"): contorno, sem
+   fundo. Vale para link com cara de botão e para botão de verdade. */
+a.botao.secundario,
+button.secundario {
   border: 1px solid var(--link);
+  background: none;
   color: var(--link); /* --link já tem bom contraste nos dois temas */
 }
 
-a.botao.secundario:hover {
+a.botao.secundario:hover,
+button.secundario:hover:not(:disabled) {
   background: var(--fundo-hover);
 }
 
@@ -806,4 +810,100 @@ form.renomear .linha-de-cadastro {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* ----- Impressão (Ctrl+P, botão "Imprimir", "Salvar como PDF") -----
+
+   O papel não tem mouse: some tudo o que é para clicar (menu, abas,
+   atalhos, campos de data, botões) e aparece o que só faz sentido no
+   papel (classe so-impressao: a data no título, quem emitiu).
+   O tema claro é garantido pelo imprimirSempreClaro (useTema.js). */
+
+.so-impressao {
+  display: none;
+}
+
+.acoes-do-relatorio {
+  display: flex;
+  gap: 8px;
+}
+
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  .cabecalho,
+  .abas,
+  .atalhos,
+  .relatorio-dia,
+  .acoes-do-relatorio,
+  .nao-imprimir,
+  .grafico details {
+    display: none !important;
+  }
+
+  span.so-impressao {
+    display: inline;
+  }
+
+  p.so-impressao {
+    display: block;
+  }
+
+  /* Imprime as cores das barras e das prioridades (por padrão, o
+     navegador economiza tinta e tira as cores de fundo) */
+  html {
+    print-color-adjust: exact;
+  }
+
+  .pagina {
+    max-width: none;
+    padding: 0;
+  }
+
+  h2 {
+    margin-top: 0;
+  }
+
+  /* Ainda carregando outro dia? No papel, nada de "apagado" */
+  .desatualizado {
+    opacity: 1;
+  }
+
+  /* A folha A4 é "estreita" (menos de 900px): sem isto, os cartões
+     quebram em 3 + 1 e a tabela vira "block" (o jeito do celular).
+     Como tabela de verdade, o cabeçalho ainda se repete em cada folha. */
+  .indicadores {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  table {
+    display: table;
+  }
+
+  /* Não cortar ao meio na virada da página */
+  .indicador,
+  .grafico,
+  tr {
+    break-inside: avoid;
+  }
+
+  h3 {
+    break-after: avoid; /* título não fica sozinho no pé da folha */
+  }
+
+  /* Links viram texto comum (no papel, não dá para clicar) */
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .rodape-de-impressao {
+    margin-top: 24px;
+    padding-top: 8px;
+    border-top: 1px solid var(--linha);
+    color: var(--texto-suave);
+    font-size: 0.8rem;
+  }
 }

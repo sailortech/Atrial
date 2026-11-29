@@ -27,6 +27,9 @@ export const diaCurto = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 /** '2026-11-16' -> 'seg' */
 export const diaDaSemana = (iso) => SEMANA[paraData(iso).getUTCDay()]
 
+/** '2026-11-16' -> '16/11/2026' */
+export const dataCompleta = (iso) => `${diaCurto(iso)}/${iso.slice(0, 4)}`
+
 /** '2026-11-16' -> 'seg 16/11' */
 export const diaComSemana = (iso) => `${diaDaSemana(iso)} ${diaCurto(iso)}`
 

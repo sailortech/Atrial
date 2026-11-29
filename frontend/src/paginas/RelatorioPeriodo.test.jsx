@@ -97,6 +97,13 @@ it('a planilha é a do período que está na tela', async () => {
     .toHaveAttribute('href', '/api/relatorio/periodo/planilha?inicio=2026-11-01&fim=2026-11-28')
 })
 
+it('no papel, o título leva o período', async () => {
+  desenhar('/relatorio/periodo?inicio=2026-11-16&fim=2026-11-18')
+
+  expect(await screen.findByRole('heading', { level: 2 }))
+    .toHaveTextContent('Relatório do período · 16/11/2026 a 18/11/2026')
+})
+
 it('cada dia da tabela leva ao relatório daquele dia', async () => {
   desenhar('/relatorio/periodo?inicio=2026-11-16&fim=2026-11-18')
 

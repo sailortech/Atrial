@@ -5,6 +5,10 @@ import { createRoot } from 'react-dom/client'
 import './app.css'
 import './painel.css'
 import App from './App.jsx'
+import { imprimirSempreClaro } from './hooks/useTema.js'
+
+// Ao imprimir, a página vira tema claro (papel é branco)
+imprimirSempreClaro()
 
 createRoot(document.getElementById('root')).render(
   // StrictMode: só no desenvolvimento, faz verificações extras para

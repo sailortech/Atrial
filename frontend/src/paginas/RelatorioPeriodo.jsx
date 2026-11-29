@@ -1,10 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
 import AbasDoRelatorio from '../componentes/relatorio/AbasDoRelatorio.jsx'
+import AcoesDoRelatorio from '../componentes/relatorio/AcoesDoRelatorio.jsx'
+import RodapeDeImpressao from '../componentes/relatorio/RodapeDeImpressao.jsx'
 import GraficoPorDia from '../componentes/relatorio/GraficoPorDia.jsx'
 import Indicadores from '../componentes/relatorio/Indicadores.jsx'
 import { TabelaPorLocal, TabelaPorPrioridade } from '../componentes/relatorio/Tabelas.jsx'
-import { atalhosDePeriodo, diaComSemana, diaCurto } from '../componentes/relatorio/datas.js'
+import { atalhosDePeriodo, dataCompleta, diaComSemana, diaCurto } from '../componentes/relatorio/datas.js'
 import useRelatorio from '../hooks/useRelatorio.js'
 
 /**
@@ -38,15 +40,14 @@ export default function RelatorioPeriodo() {
       <AbasDoRelatorio />
 
       <div className="titulo-com-acao">
-        <h2>Relatório do período</h2>
-        {/* Mesmo esquema do relatório do dia: link comum, o navegador baixa */}
-        <a
-          className="botao secundario"
-          href={`/api/relatorio/periodo/planilha?inicio=${dados.inicio}&fim=${dados.fim}`}
-          download
-        >
-          Baixar planilha (CSV)
-        </a>
+        <h2>
+          Relatório do período
+          {/* No papel não há os campos de data: o período vai no título */}
+          <span className="so-impressao"> · {dataCompleta(dados.inicio)} a {dataCompleta(dados.fim)}</span>
+        </h2>
+        <AcoesDoRelatorio
+          planilha={`/api/relatorio/periodo/planilha?inicio=${dados.inicio}&fim=${dados.fim}`}
+        />
       </div>
 
       {erro && <p className="mensagem erro">{erro}</p>}
@@ -98,7 +99,7 @@ export default function RelatorioPeriodo() {
           <h3>Dia a dia</h3>
           <p className="dica">
             {dados.dias} {dados.dias === 1 ? 'dia' : 'dias'}, de {diaCurto(dados.inicio)} a {diaCurto(dados.fim)}.
-            Clique num dia para ver o relatório dele.
+            <span className="nao-imprimir"> Clique num dia para ver o relatório dele.</span>
           </p>
           <table>
             <thead>
@@ -121,6 +122,8 @@ export default function RelatorioPeriodo() {
         <TabelaPorPrioridade linhas={dados.por_prioridade} />
         <TabelaPorLocal linhas={dados.por_local} />
       </div>
+
+      <RodapeDeImpressao />
     </>
   )
 }

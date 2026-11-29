@@ -1,10 +1,12 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
 import AbasDoRelatorio from '../componentes/relatorio/AbasDoRelatorio.jsx'
+import AcoesDoRelatorio from '../componentes/relatorio/AcoesDoRelatorio.jsx'
+import RodapeDeImpressao from '../componentes/relatorio/RodapeDeImpressao.jsx'
 import GraficoPorHora from '../componentes/relatorio/GraficoPorHora.jsx'
 import Indicadores from '../componentes/relatorio/Indicadores.jsx'
 import { TabelaPorLocal, TabelaPorPrioridade } from '../componentes/relatorio/Tabelas.jsx'
-import { diaComSemana } from '../componentes/relatorio/datas.js'
+import { dataCompleta, diaComSemana, diaDaSemana } from '../componentes/relatorio/datas.js'
 import useRelatorio from '../hooks/useRelatorio.js'
 
 /**
@@ -33,13 +35,12 @@ export default function Relatorio() {
       <AbasDoRelatorio />
 
       <div className="titulo-com-acao">
-        <h2>Relatório do dia</h2>
-        {/* Um <a> comum, e não fetch: quem baixa o arquivo é o próprio
-            navegador (o cookie de login vai junto sozinho). O Flask
-            responde com "attachment", então a página não muda. */}
-        <a className="botao secundario" href={`/api/relatorio/planilha?dia=${dados.dia}`} download>
-          Baixar planilha (CSV)
-        </a>
+        <h2>
+          Relatório do dia
+          {/* No papel não há o campo de data: o dia vai no título */}
+          <span className="so-impressao"> · {diaDaSemana(dados.dia)} {dataCompleta(dados.dia)}</span>
+        </h2>
+        <AcoesDoRelatorio planilha={`/api/relatorio/planilha?dia=${dados.dia}`} />
       </div>
 
       {erro && <p className="mensagem erro">{erro}</p>}
@@ -76,6 +77,8 @@ export default function Relatorio() {
         <TabelaPorPrioridade linhas={dados.por_prioridade} />
         <TabelaPorLocal linhas={dados.por_local} />
       </div>
+
+      <RodapeDeImpressao />
     </>
   )
 }
