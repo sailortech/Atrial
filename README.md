@@ -20,7 +20,7 @@ O projeto tem duas partes:
 **Fila e atendimento**
 - Cadastro e edição de pacientes, com validação de CPF (dígitos verificadores) e de data de nascimento.
 - Fila ordenada por prioridade (**Urgente → Preferencial → Normal**) e, no empate, por ordem de chegada.
-- **Aviso de espera longa:** quem passa do limite da sua prioridade ganha uma etiqueta vermelha ("acima de 30 min") e uma marca na linha, e o título da fila diz quantos estão nessa situação. Limites: Urgente 10 min, Preferencial 20 min, Normal 30 min. Para mudar, edite `LIMITES_DE_ESPERA` no `backend/app.py`.
+- **Aviso de espera longa:** quem passa do limite da sua prioridade ganha uma etiqueta vermelha ("acima de 30 min") e uma marca na linha, e o título da fila diz quantos estão nessa situação. Limites de fábrica: Urgente 10 min, Preferencial 20 min, Normal 30 min. A administração muda na tela **Configurações**, e vale na hora.
 - **Chamar próximo** para um local (triagem, consultório...). O último local escolhido fica lembrado.
 - **Chamar de novo**, para quem não apareceu, e **Não compareceu**, para encerrar sem atendimento.
 - Tempo de espera e duração de cada atendimento.
@@ -55,7 +55,7 @@ O projeto tem duas partes:
 
 **Usuários e segurança**
 - Login obrigatório em todas as telas, menos no painel da TV.
-- Dois papéis: **Recepção** (fila e relatório) e **Administração** (também cadastra locais e usuários).
+- Dois papéis: **Recepção** (fila e relatório) e **Administração** (também cadastra locais e usuários e muda as configurações).
 - A administração cadastra pessoas, desativa quem saiu da clínica e redefine senhas esquecidas. Uma senha dada pela administração é provisória e precisa ser trocada no primeiro acesso.
 - Locais podem ser adicionados, renomeados e desativados.
 - Backup automático do banco a cada vez que o sistema liga (ficam os 30 mais recentes).
@@ -291,6 +291,7 @@ O React mora em **`/app/`**:
 | `/app/minha-senha` | Trocar a própria senha (com senha provisória, é a única tela liberada) |
 | `/app/locais` | Locais de atendimento (só administração) |
 | `/app/usuarios` | Usuários: criar, mudar papel, desativar, redefinir senha (só administração) |
+| `/app/configuracoes` | Limites de espera de cada prioridade (só administração) |
 | `/app/painel` | Painel da TV (sem login) |
 
 Para o Flask, todo o React é **uma** página: qualquer endereço em `/app/` que não seja um arquivo (JS, CSS) recebe o mesmo `index.html`, e o React decide qual tela desenhar. Por isso o F5 e os links diretos funcionam.

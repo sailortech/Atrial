@@ -285,8 +285,11 @@ PRIORIDADES = ["Normal", "Preferencial", "Urgente"]
 # Quantos minutos na fila (sem ser chamado) já é "esperando demais",
 # por prioridade. Quem passa disso ganha um aviso na lista da recepção.
 # Urgente tem o limite mais curto: 15 min é pouco para um caso normal,
-# mas é muito para um urgente. Ajuste à realidade da clínica.
-LIMITES_DE_ESPERA = {"Urgente": 10, "Preferencial": 20, "Normal": 30}
+# mas é muito para um urgente. A administração muda pela tela
+# Configurações (tabela LimiteDeEspera); estes são os valores de
+# fábrica, usados enquanto ninguém salvou outro.
+LIMITES_INICIAIS = {"Urgente": 10, "Preferencial": 20, "Normal": 30}
+LIMITE_MAXIMO = 600  # 10 horas: mais que isso, é engano de digitação
 
 # Status de quem já saiu da fila e do atendimento (vão para o histórico)
 STATUS_ENCERRADOS = ["Concluído", "Não compareceu"]
@@ -300,6 +303,55 @@ class Local(db.Model):
     # Local desativado some do "Chamar para...", mas NÃO é apagado:
     # o histórico dos pacientes continua mostrando o nome dele.
     ativo = db.Column(db.Boolean, nullable=False, default=True)
+
+
+class LimiteDeEspera(db.Model):
+    """O limite de espera de UMA prioridade (veja LIMITES_INICIAIS).
+    Uma linha por prioridade; a própria prioridade é a chave."""
+    __tablename__ = "limite_espera"
+
+    prioridade = db.Column(db.String(20), primary_key=True)
+    minutos = db.Column(db.Integer, nullable=False)
+
+
+def limites_de_espera():
+    """{'Normal': 30, 'Preferencial': 20, 'Urgente': 10}: o que estiver
+    salvo no banco e, para o que faltar, o valor de fábrica.
+
+    Quem precisa para vários pacientes busca UMA vez e repassa (veja
+    api_pacientes): assim não é uma consulta ao banco por paciente.
+    """
+    salvos = {l.prioridade: l.minutos for l in LimiteDeEspera.query.all()}
+    return {p: salvos.get(p, LIMITES_INICIAIS[p]) for p in PRIORIDADES}
+
+
+def validar_limites(dados):
+    """Confere o que veio da tela. Devolve (limites, erros):
+    limites = {prioridade: minutos}; erros = {prioridade: mensagem}."""
+    limites, erros = {}, {}
+    for prioridade in PRIORIDADES:
+        valor = dados.get(prioridade)
+        # bool é um tipo de int no Python (True == 1): recusa à parte
+        if isinstance(valor, bool) or not isinstance(valor, int):
+            erros[prioridade] = "Informe um número inteiro de minutos."
+        elif not 1 <= valor <= LIMITE_MAXIMO:
+            erros[prioridade] = f"Use um valor entre 1 e {LIMITE_MAXIMO} minutos."
+        else:
+            limites[prioridade] = valor
+    return limites, erros
+
+
+def acao_salvar_limites(dados):
+    """Salva os limites de todas as prioridades de uma vez (ou nenhum,
+    se algum estiver errado). Devolve os erros (vazio = deu certo)."""
+    limites, erros = validar_limites(dados)
+    if erros:
+        return erros
+    for prioridade, minutos in limites.items():
+        # merge = "insere se não existe, atualiza se existe" (pela chave)
+        db.session.merge(LimiteDeEspera(prioridade=prioridade, minutos=minutos))
+    db.session.commit()
+    return {}
 
 
 def nomes_dos_locais_ativos():
@@ -363,13 +415,15 @@ def formatar_duracao(inicio, fim=None):
     return formatar_minutos((fim - inicio).total_seconds() / 60)
 
 
-def espera_longa(paciente):
+def espera_longa(paciente, limites=None):
     """O paciente está na fila há mais tempo que o limite da prioridade
     dele? Só vale para quem ainda está aguardando: depois de chamado,
-    a espera acabou."""
+    a espera acabou. limites: o de limites_de_espera() (se não vier,
+    é buscado no banco)."""
     if paciente.status != "Aguardando" or paciente.chegada is None:
         return False
-    limite = LIMITES_DE_ESPERA.get(paciente.prioridade, LIMITES_DE_ESPERA["Normal"])
+    limites = limites or limites_de_espera()
+    limite = limites.get(paciente.prioridade, limites["Normal"])
     return minutos_entre(paciente.chegada, agora()) > limite
 
 
@@ -1551,12 +1605,14 @@ def usuario_json(usuario):
     }
 
 
-def paciente_json(paciente, posicao=None):
+def paciente_json(paciente, posicao=None, limites=None):
     """Um paciente em formato de dicionário (vira JSON).
+    limites: os de limites_de_espera(), buscados uma vez para a lista toda.
 
     Os horários e durações já vão FORMATADOS ("14:32", "15 min"):
     assim o React só mostra, e a formatação fica igual à do Flask.
     """
+    limites = limites or limites_de_espera()
     return {
         "id": paciente.id,
         "nome": paciente.nome,
@@ -1571,8 +1627,8 @@ def paciente_json(paciente, posicao=None):
         "chamado_em": formatar_hora(paciente.chamado_em),
         "esperando_ha": formatar_duracao(paciente.chegada),
         # Passou do limite da prioridade? (o React mostra um aviso)
-        "espera_longa": espera_longa(paciente),
-        "limite_de_espera": LIMITES_DE_ESPERA.get(paciente.prioridade),
+        "espera_longa": espera_longa(paciente, limites),
+        "limite_de_espera": limites.get(paciente.prioridade),
         "esperou": formatar_duracao(paciente.chegada, paciente.chamado_em),
         "duracao": formatar_duracao(paciente.chamado_em, paciente.concluido_em),
         "encerrado_em": (
@@ -1627,11 +1683,13 @@ def api_pacientes():
     termo = request.args.get("q", "").strip()
     listas = listas_de_pacientes(termo)
     posicoes = listas["posicoes"]
+    # Uma consulta só para a lista toda (e não uma por paciente)
+    limites = limites_de_espera()
 
     return jsonify(
-        em_atendimento=[paciente_json(p) for p in listas["em_atendimento"]],
-        fila=[paciente_json(p, posicoes[p.id]) for p in listas["fila"]],
-        historico=[paciente_json(p) for p in listas["concluidos"]],
+        em_atendimento=[paciente_json(p, limites=limites) for p in listas["em_atendimento"]],
+        fila=[paciente_json(p, posicoes[p.id], limites) for p in listas["fila"]],
+        historico=[paciente_json(p, limites=limites) for p in listas["concluidos"]],
         # Fila COMPLETA (mesmo com busca): para ligar/desligar "Chamar próximo"
         total_na_fila=len(posicoes),
         locais=nomes_dos_locais_ativos(),
@@ -1902,6 +1960,34 @@ def api_minha_senha():
 
     acao_trocar_minha_senha(nova)
     return jsonify(mensagem="Senha alterada.", usuario=usuario_json(current_user))
+
+
+# ---------- API: limites de espera (só administração) ----------
+
+def limites_json():
+    """Na ordem da tela: do mais urgente para o normal."""
+    limites = limites_de_espera()
+    return {
+        "limites": [{"prioridade": p, "minutos": limites[p]} for p in reversed(PRIORIDADES)],
+        "maximo": LIMITE_MAXIMO,
+    }
+
+
+@app.get("/api/limites-de-espera")
+@admin_obrigatorio
+def api_limites_de_espera():
+    return jsonify(limites_json())
+
+
+@app.put("/api/limites-de-espera")
+@admin_obrigatorio
+def api_salvar_limites_de_espera():
+    """Corpo: {"Urgente": 10, "Preferencial": 20, "Normal": 30}.
+    Tudo ou nada: com um campo errado, nenhum é salvo (422)."""
+    erros = acao_salvar_limites(request.get_json(silent=True) or {})
+    if erros:
+        return erros_de_validacao(erros)
+    return jsonify(mensagem="Limites de espera salvos.", **limites_json())
 
 
 # ---------- API: locais (só administração) ----------

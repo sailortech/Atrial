@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 import pytest
 
 import app as modulo_app
-from app import LIMITES_DE_ESPERA, espera_longa
+from app import LIMITES_INICIAIS, LimiteDeEspera, espera_longa, limites_de_espera
 
 AGORA = datetime(2026, 11, 18, 10, 0)
 
@@ -20,7 +20,7 @@ def ha(minutos):
     return AGORA - timedelta(minutes=minutos)
 
 
-@pytest.mark.parametrize("prioridade, limite", LIMITES_DE_ESPERA.items())
+@pytest.mark.parametrize("prioridade, limite", LIMITES_INICIAIS.items())
 def test_passou_do_limite_da_prioridade(criar_paciente, prioridade, limite):
     no_limite = criar_paciente("No limite", prioridade=prioridade, chegada=ha(limite))
     passou = criar_paciente("Passou", prioridade=prioridade, chegada=ha(limite + 1))
@@ -58,3 +58,73 @@ def test_api_marca_quem_passou_do_limite(cliente, criar_paciente):
     assert fila["Ana"]["limite_de_espera"] == 30
     assert fila["Ana"]["esperando_ha"] == "45 min"   # o mesmo relógio da conta
     assert fila["Bruno"]["espera_longa"] is False
+
+
+# ---------- Limites editáveis (tela Configurações) ----------
+
+def test_sem_nada_salvo_valem_os_de_fabrica(app):
+    assert limites_de_espera() == {"Normal": 30, "Preferencial": 20, "Urgente": 10}
+
+
+def test_o_que_foi_salvo_vale_e_o_resto_e_de_fabrica(app):
+    modulo_app.db.session.add(LimiteDeEspera(prioridade="Normal", minutos=45))
+    modulo_app.db.session.commit()
+
+    assert limites_de_espera() == {"Normal": 45, "Preferencial": 20, "Urgente": 10}
+
+
+def test_api_le_os_limites_na_ordem_da_tela(cliente_admin):
+    dados = cliente_admin.get("/api/limites-de-espera").get_json()
+
+    assert dados["limites"] == [
+        {"prioridade": "Urgente", "minutos": 10},
+        {"prioridade": "Preferencial", "minutos": 20},
+        {"prioridade": "Normal", "minutos": 30},
+    ]
+    assert dados["maximo"] == 600
+
+
+def test_api_salva_e_a_fila_usa_o_limite_novo(cliente_admin, cliente, criar_paciente):
+    criar_paciente("Ana", chegada=ha(40))  # Normal: passou dos 30 de fábrica
+    assert cliente.get("/api/pacientes").get_json()["fila"][0]["espera_longa"] is True
+
+    resposta = cliente_admin.put("/api/limites-de-espera",
+                                 json={"Urgente": 5, "Preferencial": 15, "Normal": 60})
+
+    assert resposta.status_code == 200
+    assert resposta.get_json()["limites"][2] == {"prioridade": "Normal", "minutos": 60}
+    ana = cliente.get("/api/pacientes").get_json()["fila"][0]
+    assert ana["espera_longa"] is False       # 40 min < 60: não está mais atrasada
+    assert ana["limite_de_espera"] == 60
+
+
+def test_salvar_de_novo_atualiza_sem_duplicar(cliente_admin):
+    for normal in (40, 50):
+        cliente_admin.put("/api/limites-de-espera",
+                          json={"Urgente": 10, "Preferencial": 20, "Normal": normal})
+
+    assert LimiteDeEspera.query.count() == 3
+    assert limites_de_espera()["Normal"] == 50
+
+
+@pytest.mark.parametrize("valor", [0, -5, 601, 12.5, "30", None, True])
+def test_valor_invalido_e_recusado_por_campo(cliente_admin, valor):
+    resposta = cliente_admin.put("/api/limites-de-espera",
+                                 json={"Urgente": 10, "Preferencial": 20, "Normal": valor})
+
+    assert resposta.status_code == 422
+    assert list(resposta.get_json()["erros"]) == ["Normal"]   # só o campo errado
+
+
+def test_com_um_campo_errado_nada_e_salvo(cliente_admin):
+    cliente_admin.put("/api/limites-de-espera",
+                      json={"Urgente": 3, "Preferencial": 20, "Normal": 0})
+
+    assert LimiteDeEspera.query.count() == 0           # nem o Urgente (que estava certo)
+    assert limites_de_espera()["Urgente"] == 10
+
+
+def test_campo_faltando_e_recusado(cliente_admin):
+    resposta = cliente_admin.put("/api/limites-de-espera", json={"Urgente": 10})
+
+    assert set(resposta.get_json()["erros"]) == {"Preferencial", "Normal"}

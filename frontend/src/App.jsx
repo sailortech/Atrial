@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AreaLogada from './componentes/AreaLogada.jsx'
 import Painel from './componentes/Painel.jsx'
 import SoAdmin from './componentes/SoAdmin.jsx'
+import Configuracoes from './paginas/Configuracoes.jsx'
 import EditarPaciente from './paginas/EditarPaciente.jsx'
 import Locais from './paginas/Locais.jsx'
 import MinhaSenha from './paginas/MinhaSenha.jsx'
@@ -45,6 +46,7 @@ export default function App() {
             <Route element={<SoAdmin />}>
               <Route path="/locais" element={<Locais />} />
               <Route path="/usuarios" element={<Usuarios />} />
+              <Route path="/configuracoes" element={<Configuracoes />} />
             </Route>
           </Route>
 

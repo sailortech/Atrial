@@ -15,6 +15,8 @@ ROTAS_DE_ADMIN = [
     ("post", "/api/usuarios"),
     ("post", "/api/usuarios/1/ativo"),
     ("post", "/api/usuarios/1/senha"),
+    ("get", "/api/limites-de-espera"),
+    ("put", "/api/limites-de-espera"),
 ]
 
 

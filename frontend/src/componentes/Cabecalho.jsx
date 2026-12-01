@@ -20,10 +20,11 @@ export default function Cabecalho() {
         <NavLink to="/relatorio">Relatório</NavLink>
         {/* && = só aparece para quem é da administração */}
         {usuario.admin && (
-          // <> </> agrupa os dois links sem criar um elemento a mais
+          // <> </> agrupa os links sem criar um elemento a mais
           <>
             <NavLink to="/locais">Locais</NavLink>
             <NavLink to="/usuarios">Usuários</NavLink>
+            <NavLink to="/configuracoes">Configurações</NavLink>
           </>
         )}
         {/* target="_blank": abre a TV em outra aba. Link (e não <a href>)

@@ -535,6 +535,35 @@ h3 .aviso-espera {
   font-size: 0.9rem;
 }
 
+/* ----- Configurações: limites de espera ----- */
+
+/* Uma linha por prioridade: [Urgente] [ 10 ] minutos
+   (a mensagem de erro, se houver, desce para a linha de baixo) */
+.campo-limite {
+  display: grid;
+  grid-template-columns: 120px 90px auto;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 12px;
+}
+
+/* Os rótulos dos formulários têm margem em cima (.formulario label);
+   aqui, lado a lado com o campo, ela desalinharia a linha */
+.campo-limite label {
+  margin-top: 0;
+}
+
+.campo-limite .erro-campo {
+  grid-column: 2 / -1;
+}
+
+.aviso-limites {
+  color: var(--preferencial-texto);
+  background: var(--preferencial-fundo);
+  padding: 8px 12px;
+  border-radius: 4px;
+}
+
 /* "editar" discreto ao lado do nome, nas tabelas */
 td a.editar {
   margin-left: 8px;
