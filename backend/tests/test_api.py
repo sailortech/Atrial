@@ -252,7 +252,9 @@ def test_cadastrar_paciente_pela_api(cliente):
     resposta = cliente.post("/api/pacientes", json=NOVO_PACIENTE)
 
     assert resposta.status_code == 201
-    assert resposta.get_json()["mensagem"] == "Paciente Joana Lima cadastrado com sucesso!"
+    # Preferencial, 1ª do dia: P001 (a senha vai na mensagem, para anotar)
+    assert resposta.get_json()["mensagem"] == "Paciente Joana Lima cadastrado com sucesso! Senha: P001"
+    assert resposta.get_json()["senha"] == "P001"
 
     paciente = Paciente.query.one()
     assert paciente.nome == "Joana Lima"   # espaços tirados

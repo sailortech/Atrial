@@ -13,6 +13,7 @@ export default function TabelaEmAtendimento({ pacientes, acoes }) {
         <table>
           <thead>
             <tr>
+              <th>Senha</th>
               <th>Nome</th>
               <th>Local</th>
               <th>Prioridade</th>
@@ -25,6 +26,7 @@ export default function TabelaEmAtendimento({ pacientes, acoes }) {
           <tbody>
             {pacientes.map((p) => (
               <tr key={p.id} className="em-atendimento">
+                <td className="senha">{p.senha ?? '-'}</td>
                 <td>
                   {p.nome}
                   <Link to={`/pacientes/${p.id}/editar`} className="editar">editar</Link>

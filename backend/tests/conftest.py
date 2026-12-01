@@ -155,12 +155,20 @@ def mais_cpfs_validos():
 
 
 @pytest.fixture
-def criar_paciente(app):
+def cpfs():
+    """CPFs válidos que não se repetem no teste: next(cpfs).
+    O criar_paciente usa o MESMO gerador; assim, um paciente criado
+    direto no banco e outro cadastrado pela API nunca têm o mesmo CPF."""
+    return mais_cpfs_validos()
+
+
+@pytest.fixture
+def criar_paciente(app, cpfs):
     """Fábrica de pacientes: criar_paciente("Ana", prioridade="Urgente").
 
     Preenche o que o teste não informar com valores padrão.
     """
-    contador = mais_cpfs_validos()
+    contador = cpfs
 
     def criar(nome, chegou_ha_min=0, **campos):
         dados = {

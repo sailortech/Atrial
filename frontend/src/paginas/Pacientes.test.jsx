@@ -26,8 +26,8 @@ const LISTAS = {
     paciente(7, 'Carla Dias', { status: 'Em atendimento', local: 'Triagem', chamado_em: '08:30' }),
   ],
   fila: [
-    paciente(1, 'Bruno Lima', { prioridade: 'Urgente', posicao: 1 }),
-    paciente(2, 'Davi Souza', { posicao: 2 }),
+    paciente(1, 'Bruno Lima', { prioridade: 'Urgente', posicao: 1, senha: 'U001' }),
+    paciente(2, 'Davi Souza', { posicao: 2, senha: null }), // paciente antigo, sem senha
   ],
   historico: [
     paciente(9, 'Eva Rocha', { status: 'Não compareceu', encerrado_em: '27/11 07:50' }),
@@ -70,8 +70,9 @@ it('mostra as três listas que a API mandou', async () => {
   expect(await screen.findByRole('heading', { name: 'Fila de espera (2)' })).toBeInTheDocument()
 
   const fila = within(secao('Fila de espera (2)')).getAllByRole('row').slice(1)
-  expect(fila.map((linha) => linha.cells[0].textContent + ' ' + linha.cells[1].textContent))
-    .toEqual(['1º Bruno Limaeditar', '2º Davi Souzaeditar'])
+  // Posição, senha e nome (as 3 primeiras colunas)
+  const texto = (linha) => [0, 1, 2].map((i) => linha.cells[i].textContent).join(' ')
+  expect(fila.map(texto)).toEqual(['1º U001 Bruno Limaeditar', '2º - Davi Souzaeditar'])
 
   expect(within(secao('Em atendimento (1)')).getByText('Carla Dias')).toBeInTheDocument()
   expect(within(secao('Histórico de atendimentos (1)')).getByText('Não compareceu')).toBeInTheDocument()
@@ -204,7 +205,7 @@ it('a busca espera parar de digitar antes de pedir ao servidor', async () => {
   })
   desenhar()
 
-  await userEvent.type(await screen.findByPlaceholderText('Buscar por nome ou CPF'), 'ana')
+  await userEvent.type(await screen.findByPlaceholderText('Buscar por nome, CPF ou senha'), 'ana')
 
   expect(await screen.findByText(/1 encontrado\(s\) para/)).toBeInTheDocument()
   const buscas = pedidosDe(fetchFalso, 'GET', '/api/pacientes').map((p) => p.caminho)
@@ -216,7 +217,7 @@ it('"Limpar busca" volta para a lista completa', async () => {
   api()
   desenhar()
 
-  const campo = await screen.findByPlaceholderText('Buscar por nome ou CPF')
+  const campo = await screen.findByPlaceholderText('Buscar por nome, CPF ou senha')
   await userEvent.type(campo, 'ana')
   await userEvent.click(await screen.findByRole('button', { name: 'Limpar busca' }))
 

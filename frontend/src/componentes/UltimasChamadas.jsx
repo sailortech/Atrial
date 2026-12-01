@@ -9,6 +9,7 @@ export default function UltimasChamadas({ chamadas }) {
             lista muda (precisa ser única: usamos a chave da chamada). */}
         {chamadas.map((chamada) => (
           <li key={chamada.chave}>
+            {chamada.senha && <strong className="senha-anterior">{chamada.senha}</strong>}
             {chamada.nome}
             {chamada.local && ` → ${chamada.local}`}
             <span className="hora">{chamada.hora}</span>

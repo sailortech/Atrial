@@ -22,7 +22,16 @@ export default function ChamadaAtual({ chamada }) {
     // então o React cria um elemento novo e a animação roda de novo.
     <div className="atual piscando">
       <p className="rotulo">{chamada.de_novo ? 'Chamando novamente' : 'Chamando agora'}</p>
-      <p className="nome">{chamada.nome}</p>
+      {/* Com senha: ela é o destaque e o nome abreviado fica menor, de
+          apoio. Sem senha (paciente antigo): o nome, como antes. */}
+      {chamada.senha ? (
+        <>
+          <p className="senha">{chamada.senha}</p>
+          <p className="nome-apoio">{chamada.nome}</p>
+        </>
+      ) : (
+        <p className="nome">{chamada.nome}</p>
+      )}
 
       {/* && : só mostra a linha se houver local (chamadas antigas não têm) */}
       {chamada.local && <p className="local">→ {chamada.local}</p>}

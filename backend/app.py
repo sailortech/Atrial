@@ -147,6 +147,11 @@ class Paciente(db.Model):
     # chamado_em continua sendo a 1ª chamada: é ela que mede a espera.
     ultima_chamada = db.Column(db.DateTime)
 
+    # Senha de atendimento ("N012"), dada no cadastro e anotada num papel
+    # para o paciente. É ela que a TV chama, em vez do nome. Vazia em
+    # quem foi cadastrado antes de existir esta coluna.
+    senha = db.Column(db.String(10))
+
     @property
     def foi_rechamado(self):
         """True se o paciente foi chamado mais de uma vez."""
@@ -497,9 +502,40 @@ def ler_formulario(origem, paciente_id=None):
     return dados, erros
 
 
+# Letra da senha de cada prioridade: N012, P003, U001...
+LETRAS_DA_SENHA = {"Normal": "N", "Preferencial": "P", "Urgente": "U"}
+
+
+def proxima_senha(prioridade, momento):
+    """A senha seguinte da prioridade no dia: 'N001', 'N002'...
+
+    A numeração recomeça a cada dia e é separada por letra. Usa o MAIOR
+    número já dado no dia (e não "quantos pacientes"), para não repetir
+    uma senha se alguém do dia for excluído.
+    """
+    letra = LETRAS_DA_SENHA.get(prioridade, "N")
+    comeco = datetime.combine(momento.date(), datetime.min.time())
+    senhas = db.session.scalars(
+        db.select(Paciente.senha).where(
+            Paciente.senha.like(f"{letra}%"),
+            Paciente.chegada >= comeco,
+            Paciente.chegada < comeco + timedelta(days=1),
+        )
+    )
+    maior = max((int(s[1:]) for s in senhas if s[1:].isdigit()), default=0)
+    return f"{letra}{maior + 1:03d}"
+
+
 def acao_cadastrar_paciente(dados):
-    """Cria o paciente (já validado) e o coloca no fim da fila."""
-    paciente = Paciente(**dados, status="Aguardando", chegada=datetime.now())
+    """Cria o paciente (já validado), com a senha do dia, e o coloca
+    no fim da fila."""
+    momento = agora()
+    paciente = Paciente(
+        **dados,
+        status="Aguardando",
+        chegada=momento,
+        senha=proxima_senha(dados.get("prioridade", "Normal"), momento),
+    )
     db.session.add(paciente)
     db.session.commit()
     return paciente
@@ -516,7 +552,9 @@ def acao_excluir_paciente(paciente):
 
 
 def acao_editar_paciente(paciente, dados):
-    """Atualiza os dados (já validados). Status e horários não mudam."""
+    """Atualiza os dados (já validados). Status, horários e a senha não
+    mudam: mesmo trocando a prioridade, o paciente continua com o
+    papelzinho que recebeu (trocar a senha o faria perder a chamada)."""
     for nome, valor in dados.items():
         setattr(paciente, nome, valor)
     db.session.commit()
@@ -862,13 +900,23 @@ def buscar_por_status(status):
 
 
 def filtrar_busca(consulta, termo):
-    """Mantém só os pacientes cujo nome ou CPF contém o termo.
+    """Mantém só os pacientes cujo nome ou CPF contém o termo, ou cuja
+    senha é a digitada.
 
-    'ana' acha 'Ana' e 'Mariana'; '529.982' acha o CPF 52998224725.
+    'ana' acha 'Ana' e 'Mariana'; '529.982' acha o CPF 52998224725;
+    'n12' acha a senha N012.
     Termo vazio = não filtra nada.
     """
     if not termo:
         return consulta
+
+    # Tem cara de senha ("N12", "n012", "U3")? Procura só pela senha:
+    # senão "N012" acharia também todo CPF com "012" no meio.
+    # "N12" vira "N012", o formato guardado.
+    senha = re.fullmatch(r"([NPUnpu])\s*(\d{1,3})", termo.strip())
+    if senha:
+        letra, numero = senha.groups()
+        return consulta.filter(Paciente.senha == f"{letra.upper()}{int(numero):03d}")
 
     # Compara versões normalizadas dos dois lados: 'joao' acha 'João'
     # e 'José' acha 'Jose'. (O SQLite sozinho só ignora maiúsculas
@@ -1283,6 +1331,8 @@ def dados_do_painel():
             # usa isso para saber quando alguém foi chamado (de novo ou não)
             "chave": f"{paciente.id}-{paciente.ultima_chamada.isoformat()}",
             "nome": primeiro_nome_e_inicial(paciente.nome),
+            # A TV chama pela senha; o nome abreviado fica de apoio
+            "senha": paciente.senha,  # None em pacientes antigos
             "prioridade": paciente.prioridade,
             "hora": formatar_hora(paciente.ultima_chamada),
             "local": paciente.local,  # None em chamadas antigas
@@ -1616,6 +1666,7 @@ def paciente_json(paciente, posicao=None, limites=None):
     return {
         "id": paciente.id,
         "nome": paciente.nome,
+        "senha": paciente.senha,  # None em pacientes antigos
         "cpf": formatar_cpf(paciente.cpf),
         "telefone": paciente.telefone or "",
         "observacoes": paciente.observacoes or "",
@@ -1762,7 +1813,9 @@ def api_cadastrar_paciente():
     paciente = acao_cadastrar_paciente(dados)
     # 201 = "criado"
     return jsonify(
-        mensagem=f"Paciente {paciente.nome} cadastrado com sucesso!",
+        # A senha vai na mensagem: é o que a recepção anota para o paciente
+        mensagem=f"Paciente {paciente.nome} cadastrado com sucesso! Senha: {paciente.senha}",
+        senha=paciente.senha,
         paciente=paciente_para_formulario(paciente),
     ), 201
 

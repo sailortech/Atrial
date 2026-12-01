@@ -26,6 +26,7 @@ export default function TabelaFila({ pacientes }) {
           <thead>
             <tr>
               <th>Posição</th>
+              <th>Senha</th>
               <th>Nome</th>
               <th>Prioridade</th>
               <th>Chegada</th>
@@ -38,6 +39,7 @@ export default function TabelaFila({ pacientes }) {
             {pacientes.map((p) => (
               <tr key={p.id} className={p.espera_longa ? 'espera-longa' : undefined}>
                 <td>{p.posicao}º</td>
+                <td className="senha">{p.senha ?? '-'}</td>
                 <td>
                   {p.nome}
                   <Link to={`/pacientes/${p.id}/editar`} className="editar">editar</Link>

@@ -20,6 +20,7 @@ O projeto tem duas partes:
 **Fila e atendimento**
 - Cadastro e edição de pacientes, com validação de CPF (dígitos verificadores) e de data de nascimento.
 - Fila ordenada por prioridade (**Urgente → Preferencial → Normal**) e, no empate, por ordem de chegada.
+- **Senha de atendimento:** no cadastro, cada paciente recebe uma senha com a letra da prioridade e o número do dia (`N012`, `P003`, `U001`). A numeração recomeça a cada dia, e a mensagem do cadastro mostra a senha para a recepção anotar. A TV chama pela senha, com o nome abreviado menor, de apoio. A busca também acha pela senha (`n12` acha `N012`). Trocar a prioridade na edição não muda a senha, porque o paciente já tem o papel na mão.
 - **Aviso de espera longa:** quem passa do limite da sua prioridade ganha uma etiqueta vermelha ("acima de 30 min") e uma marca na linha, e o título da fila diz quantos estão nessa situação. Limites de fábrica: Urgente 10 min, Preferencial 20 min, Normal 30 min. A administração muda na tela **Configurações**, e vale na hora.
 - **Chamar próximo** para um local (triagem, consultório...). O último local escolhido fica lembrado.
 - **Chamar de novo**, para quem não apareceu, e **Não compareceu**, para encerrar sem atendimento.

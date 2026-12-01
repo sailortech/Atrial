@@ -509,6 +509,12 @@ textarea {
   margin-top: 0; /* a margem agora é da linha toda, não só do botão */
 }
 
+/* Senha de atendimento nas tabelas: em negrito, números alinhados */
+td.senha {
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ----- Espera longa (fila) -----
    Usa as cores de erro, cujo contraste já foi conferido nos dois temas. */
 

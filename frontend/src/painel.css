@@ -78,6 +78,29 @@
   font-weight: bold;
 }
 
+/* A senha é o maior texto da tela: é o que o paciente procura com o
+   papel na mão. Números com a mesma largura (tabular-nums) para "N011"
+   e "N012" ocuparem o mesmo espaço. */
+.painel .senha {
+  margin: 10px 0 0;
+  font-size: clamp(4rem, 14vw, 11rem);
+  font-weight: bold;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 4px;
+  line-height: 1;
+}
+
+.painel .nome-apoio {
+  margin: 8px 0 16px;
+  font-size: clamp(1.5rem, 4vw, 3rem);
+  color: var(--texto-detalhe);
+}
+
+.painel .senha-anterior {
+  margin-right: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 .painel .local {
   margin: 0 0 16px;
   font-size: clamp(2rem, 6vw, 4.5rem);

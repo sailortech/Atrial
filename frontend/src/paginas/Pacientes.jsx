@@ -96,7 +96,7 @@ export default function Pacientes() {
       <input
         type="search"
         className="busca"
-        placeholder="Buscar por nome ou CPF"
+        placeholder="Buscar por nome, CPF ou senha"
         value={digitado}
         onChange={(e) => setDigitado(e.target.value)}
       />
