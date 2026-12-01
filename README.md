@@ -32,6 +32,7 @@ O projeto tem duas partes:
 **Painel da TV** (`/app/painel`)
 - Mostra quem está sendo chamado e para onde, com as últimas chamadas e quantas pessoas estão na fila.
 - Atualiza a cada 3 segundos, pisca e toca um aviso sonoro a cada chamada. O som precisa de um clique em "Ativar som" quando a TV é ligada, porque os navegadores bloqueiam áudio automático.
+- **Voz:** depois do aviso sonoro, a TV fala a chamada em voz alta ("Senha N 14. Consultório 2."), usando a voz em português do próprio sistema, sem internet. O botão "Voz: ligada/desligada" no topo desliga só a voz, e a escolha fica guardada naquela TV.
 - Mostra só o primeiro nome e a inicial do sobrenome ("Maria S."), porque a tela é pública.
 - Abre sem login.
 

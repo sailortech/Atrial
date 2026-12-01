@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 
 import usePainel from '../hooks/usePainel.js'
 import useSom from '../hooks/useSom.js'
+import useVoz, { fraseDaChamada } from '../hooks/useVoz.js'
 import ChamadaAtual from './ChamadaAtual.jsx'
 import Relogio from './Relogio.jsx'
 import UltimasChamadas from './UltimasChamadas.jsx'
@@ -14,6 +15,8 @@ export default function Painel() {
   const { dados, semConexao } = usePainel()
   // Desmontando o objeto: { ativo, ativar, tocar } viram variáveis soltas
   const { ativo: somAtivo, ativar: ativarSom, tocar } = useSom()
+  const voz = useVoz()
+  const { falar } = voz // (só para a lista de dependências abaixo)
 
   const chave = dados?.atual?.chave ?? null // ?. = "se existir"
 
@@ -27,11 +30,21 @@ export default function Painel() {
     const primeiraCarga = chaveAnterior.current === undefined
     if (!primeiraCarga && chave && chave !== chaveAnterior.current) {
       tocar()
+      // A voz entra depois do "plim-plom" (que dura ~1,2 s)
+      falar(fraseDaChamada(dados.atual), { atraso: 1300 })
     }
     chaveAnterior.current = chave
     // Lista de dependências: o efeito roda de novo quando algum destes
-    // valores muda. tocar é sempre a mesma função (useCallback no useSom).
-  }, [dados, chave, tocar])
+    // valores muda (os dados mudam a cada 3 s, mas o som e a voz só
+    // disparam quando a CHAVE é nova). tocar e falar são sempre as
+    // mesmas funções (useCallback nos hooks).
+  }, [dados, chave, tocar, falar])
+
+  function ativar() {
+    ativarSom()
+    voz.ativar()
+    falar('Som ativado.', { atraso: 1300 }) // confirma que a voz funciona
+  }
 
   return (
     <div className="painel">
@@ -40,8 +53,15 @@ export default function Painel() {
 
         {/* Mostra o botão só enquanto o som não foi ativado */}
         {!somAtivo && (
-          <button type="button" className="botao-som" onClick={ativarSom}>
+          <button type="button" className="botao-som" onClick={ativar}>
             🔇 Ativar som
+          </button>
+        )}
+
+        {/* Depois de ativar: liga/desliga só a voz (o bipe continua) */}
+        {somAtivo && voz.disponivel && (
+          <button type="button" className="botao-som" onClick={voz.alternar} aria-pressed={voz.ligada}>
+            {voz.ligada ? '🗣 Voz: ligada' : '🗣 Voz: desligada'}
           </button>
         )}
 
